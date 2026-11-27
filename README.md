@@ -1,30 +1,29 @@
 # Murtaza Emad Haider — Latent Base Ecosystem
 
-**AI-Directed Systems & Automation Engineer · Tier-3 Windows & Network Specialist · Modern Web Builder**  
-📍 Najaf, Iraq (Available Worldwide — Remote) · **10+ Years Experience** · Ref: `REF-MEH-2026-01`  
+**AI-Assisted Web & Automation Builder · Tier-3 Windows & Network Specialist (`10+ Years`)**  
+📍 Najaf, Iraq (Available Worldwide — Remote) · Ref: `REF-MEH-2026-01`  
 🌐 **Hub:** [latent-base.pages.dev](https://latent-base.pages.dev/) · ✉️ **Email:** [latentbase@proton.me](mailto:latentbase@proton.me) · 🎮 **itch.io:** [latent-base.itch.io](https://latent-base.itch.io/)
 
 ---
 
-## Live Projects Showcase
+## Live Shipped Products & Deliverables
 
-> Production source repositories are kept **private**; every live platform and runnable build below is publicly accessible and actively maintained.
+> Production repositories stay **private**; every platform below was designed, directed, verified, and shipped into live production using modern AI engineering workflows.
 
-| Project | Role & Capabilities | Live Link | Stack |
+| Project | Delivered Outcome & Capabilities | Live Link | Focus Areas |
 | :--- | :--- | :--- | :--- |
-| **Latent Base** | Flagship founder portfolio, engineering showcase, verified credentials (`REF-MEH-2026-01`), and direct consultation hub | **[latent-base.pages.dev ↗](https://latent-base.pages.dev/)** | `React 19`, `TypeScript`, `Tailwind v4`, `Cloudflare Pages` |
-| **Latent Studio** | Free Zero-Risk Windows utility suite (`Launcher`, `Boost`, `NetFix`, `Start` via `winget`) with trilingual UI (`AR / AR-IQ / EN`) + Desktop `.exe` roadmap | **[latentstudio.pages.dev ↗](https://latentstudio.pages.dev/)** | `PowerShell`, `Batch`, `winget`, `Python`, `React 19` |
-| **NewBies AI** | Ad-free practical AI portal: 10-sec tool matcher, `$0 Core Stack`, local LLM hardware advisor (`Ollama / LM Studio`), API budget guard, and `Latent Research` | **[latent-ai-hub.pages.dev ↗](https://latent-ai-hub.pages.dev/)** | `React 19`, `TypeScript`, `Applied AI`, `Cloudflare Pages` |
-| **Feather & Fury** | Indie game development exploring deterministic combat FSM and steady frame pacing (`60/144Hz`) | **[latent-base.itch.io ↗](https://latent-base.itch.io/)** | `Godot`, Game Systems |
+| **Latent Base** | Flagship portfolio hub, systems services showcase, verified credentials (`REF-MEH-2026-01`), and direct brief intake | **[latent-base.pages.dev ↗](https://latent-base.pages.dev/)** | Web Delivery, AEO/SEO, Bilingual UX (`AR / EN`) |
+| **Latent Studio** | Free Zero-Risk Windows utility suite (`Launcher`, `Boost`, `NetFix`, `Start` via `winget`), trilingual UI (`AR / AR-IQ / EN`) + Desktop `.exe` roadmap | **[latentstudio.pages.dev ↗](https://latentstudio.pages.dev/)** | Windows Optimization, Networking, Automated PC Setup |
+| **NewBies AI** | Ad-free practical AI portal: 10-sec tool matcher, `$0 Core Stack`, local LLM hardware advisor, API budget guard, and `Latent Research` | **[latent-ai-hub.pages.dev ↗](https://latent-ai-hub.pages.dev/)** | Applied AI Workflows, Cost Guardrails, Student Support |
+| **Feather & Fury** | Indie game prototype focused on steady frame pacing (`60/144Hz`) and responsive combat feel | **[latent-base.itch.io ↗](https://latent-base.itch.io/)** | Game Systems & Interactive Prototyping |
 
 ---
 
-## Core Engineering & Technical Scope
+## Core Capabilities (What I Deliver)
 
-- **Windows Systems & Tier-3 Support:** BSOD/boot-loop root-cause diagnostics, `Event Viewer` analysis, safe system optimization (`Zero-Risk Restore Point` discipline), hardware isolation, and `OBS Studio` / gaming latency tuning.
-- **Automation & Desktop Tooling:** `PowerShell`, `Batch/CMD`, `winget`, and `Python` utilities built with transparent processes and `<4GB RAM` low-spec safeguards.
-- **Web Architecture & Technical SEO/AEO:** Responsive `RTL/LTR` interfaces (`0px` mobile overflow), automated unit testing (`tsx --test`), structured `JSON-LD`, and `Cloudflare Pages` deployment.
-- **Applied AI Workflows:** Local LLM deployment (`Ollama`, `LM Studio`), multi-agent coding orchestration, and deterministic API spend caps.
+- **Windows Systems & Tier-3 Troubleshooting (`10+ Years`):** Root-cause BSOD & boot-loop recovery, `Event Viewer` diagnostics, safe system tuning (`Zero-Risk Restore Point` discipline), hardware isolation, and `OBS Studio` / gaming latency optimization.
+- **AI-Directed Web & Automation Delivery:** Building, testing, and deploying fast bilingual landing pages, digital storefronts, and automated workflows with strict QA verification (`0` console errors, mobile responsiveness, technical SEO/AEO).
+- **Applied AI & Digital Growth:** Practical AI integration (`OpenAI`, `Anthropic Claude Code`, local `Ollama / LM Studio`), API budget caps, `Google Ads Apps`, `Google Analytics`, and `SEO`.
 
 ---
 
