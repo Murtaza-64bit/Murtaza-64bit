@@ -348,8 +348,8 @@
     }
 
     for (const shot of bullets) {
-      const head = Math.hypot(shot.x - b.x, shot.y - b.y) < 62 + k * 4;
-      const stem = shot.y > b.y && Math.abs(shot.x - b.x) < [16, 40, 30][k]; // as wide as each body
+      const head = Math.hypot(shot.x - b.x, shot.y - b.y) < 62 + k * 10;
+      const stem = shot.y > b.y && Math.abs(shot.x - b.x) < [16, 20, 24][k]; // as wide as each stem
       if (shot.life > 0 && (head || stem)) {
         shot.life = 0; spark(shot.x, shot.y, shot.color);
         const damage = Math.min(shot.big ? 5 : 1, b.give);
@@ -654,85 +654,89 @@
   }
 
   // Boss: a happy flower on a swaying stem.
-  // Three different bodies, one per phase: sunflower, cactus, pumpkin king.
-  const FORMS = ['الزهرة السعيدة', 'الصبّار المرح', 'ملك القرع'];
+  // One flower that evolves: each phase keeps everything it had and grows more.
+  const FORMS = ['الزهرة السعيدة', 'الزهرة المحاربة', 'ملكة الزهور'];
 
   function drawBoss(b) {
-    const k = b.phase - 1;
+    // while evolving, flicker between the old form and the new one, faster and faster
+    const evolving = b.roar > 0;
+    const old = evolving && Math.sin((90 - b.roar) ** 2 * 0.012) > 0;
+    const k = b.phase - 1 - (old ? 1 : 0);
+    const grow = [1, 1.12, 1.25][k];
     const rootX = bossSpot.x - b.x, rootY = b.rest + 200 - b.y;
-    const bend = rootX + Math.sin(frame * 0.05) * 14;
+    const bend = rootX + Math.sin(frame * 0.05) * 14, midY = rootY - 110;
     ctx.save();
     ctx.translate(b.x, b.y);
-    if (k === 0) {
-      curve(0, 30, bend, rootY - 110, rootX, rootY, 20); curve(0, 30, bend, rootY - 110, rootX, rootY, 12, '#3f8f46');
-      oval(rootX - 28, rootY - 100, 28, 11, '#4fa857', 4, 0.5); oval(rootX + 30, rootY - 88, 28, 11, '#4fa857', 4, -0.5);
-    } else if (k === 1) { // the cactus is one thick trunk
-      curve(0, 20, bend, rootY - 110, rootX, rootY, 84); curve(0, 20, bend, rootY - 110, rootX, rootY, 75, '#35a37b');
-    } else { // twisted purple vines
-      [-34, 34].forEach(d => {
-        curve(d / 2, 40, bend + d * 2, rootY - 90, rootX + d, rootY, 24); curve(d / 2, 40, bend + d * 2, rootY - 90, rootX + d, rootY, 15, '#7d4bb0');
-      });
-    }
-    if (b.roar) ctx.translate(Math.sin(frame * 2.3) * 9, Math.cos(frame * 1.9) * 6);
-    if (b.mode === 'tell') ctx.translate(Math.sin(frame * 1.7) * 5, 0); // winding up
-    [drawSunflower, drawCactus, drawPumpkin][k](b);
 
-    // the same cheerful face on every body; cheeks puff up before it spits seeds
+    // stem: thicker each time, thorny from the second form, wrapped in a vine in the third
+    const thick = [12, 20, 28][k];
+    curve(0, 30, bend, midY, rootX, rootY, thick + 8); curve(0, 30, bend, midY, rootX, rootY, thick, '#3f8f46');
+    const along = t => [ // a point on that curve
+      2 * (1 - t) * t * bend + t * t * rootX,
+      (1 - t) * (1 - t) * 30 + 2 * (1 - t) * t * midY + t * t * rootY];
+    if (k >= 1) [0.45, 0.62, 0.8].forEach((t, i) => {
+      const [x, y] = along(t), d = i % 2 ? 1 : -1, e = x + d * thick / 2;
+      outlinedPath(() => { ctx.moveTo(e, y - 7); ctx.lineTo(e + d * 15, y - 3); ctx.lineTo(e, y + 7); ctx.closePath(); }, '#c9e265', 3);
+    });
+    if (k === 2) for (let t = 0.35; t < 0.95; t += 0.15) {
+      const [x, y] = along(t);
+      curve(x - 17, y + 6, x, y + 2, x + 17, y - 8, 9); curve(x - 17, y + 6, x, y + 2, x + 17, y - 8, 4, '#a7d46f');
+    }
+    oval(rootX - 28 * grow, rootY - 100, 28 * grow, 11 * grow, '#4fa857', 4, 0.5);
+    oval(rootX + 30 * grow, rootY - 88, 28 * grow, 11 * grow, '#4fa857', 4, -0.5);
+
+    if (evolving) {
+      ctx.translate(Math.sin(frame * 2.3) * 6, Math.cos(frame * 1.9) * 4);
+      for (let i = 0; i < 12; i++) { // rays of light
+        const a = i * Math.PI / 6 + frame * 0.04;
+        curve(Math.cos(a) * 105, Math.sin(a) * 105, Math.cos(a) * 120, Math.sin(a) * 120, Math.cos(a) * 140, Math.sin(a) * 140, 7, '#fff3d6');
+      }
+    }
+    if (b.mode === 'tell') ctx.translate(Math.sin(frame * 1.7) * 5, 0); // winding up
+    ctx.scale(grow, grow);
+
+    // leaf arms with boxing-ready gloves
+    if (k >= 1) [-1, 1].forEach(d => {
+      const lift = Math.sin(frame * 0.08 + d) * 6;
+      hose([[d * 30, 46], [d * 78, 62], [d * 96, 26 + lift]], 15, INK); hose([[d * 30, 46], [d * 78, 62], [d * 96, 26 + lift]], 8, '#3f8f46');
+      oval(d * 60, 60, 20, 9, '#4fa857', 3.5, d * 0.5);
+      ctx.save(); ctx.translate(d * 97, 20 + lift); ctx.scale(d, 1); glove(0, 0, -Math.PI / 2); ctx.restore();
+    });
+
+    // petals: one ring, then two, then a third of flames
+    const glow = evolving && !old, turn = Math.sin(frame * 0.02) * 0.15;
+    if (k === 2) for (let i = 0; i < 12; i++) {
+      ctx.save(); ctx.rotate(i * Math.PI / 6 - turn);
+      const tip = 96 + Math.sin(frame * 0.15 + i * 2) * 5;
+      outlinedPath(() => { ctx.moveTo(56, -15); ctx.quadraticCurveTo(82, -14, tip, 0); ctx.quadraticCurveTo(82, 14, 56, 15); ctx.closePath(); }, glow ? '#fff' : '#ffb52e', 4);
+      ctx.restore();
+    }
+    if (k >= 1) for (let i = 0; i < 10; i++) {
+      const a = (i + 0.5) * Math.PI / 5 - turn;
+      oval(Math.cos(a) * 63, Math.sin(a) * 63, 25, 16, glow ? '#fff' : '#b8321f', 4, a);
+    }
+    for (let i = 0; i < 10; i++) {
+      const a = i * Math.PI / 5 + turn;
+      oval(Math.cos(a) * 54, Math.sin(a) * 54, 24, 15, glow ? '#fff' : '#e8572f', 4, a);
+    }
+    circle(0, 0, 48, b.flash || glow ? '#fff' : '#ffc93c', 5);
+
+    // the same cheerful face throughout; cheeks puff up before it spits seeds
     pieEye(-17, -10, 11, 16); pieEye(13, -10, 11, 16);
-    if (k === 2) { curve(-32, -40, -18, -34, -5, -26, 6); curve(30, -40, 16, -34, 3, -26, 6); }
-    else { curve(-29, -30, -17, -43, -6, -31, 4); curve(3, -31, 14, -43, 26, -30, 4); }
+    if (k === 0) { curve(-29, -30, -17, -43, -6, -31, 4); curve(3, -31, 14, -43, 26, -30, 4); }
+    else { curve(-32, -36, -18, -34, -5, -26, 5 + k); curve(30, -36, 16, -34, 3, -26, 5 + k); } // determined
     curve(-28, 14, 0, 42, 26, 14, 6);
     const puff = b.attack === 'seeds' && b.mode !== 'idle' ? 2 : 1;
     oval(-34, 8, 7 * puff, 4 * puff, '#ff8f6b', 0.5 * puff * puff); oval(32, 8, 7 * puff, 4 * puff, '#ff8f6b', 0.5 * puff * puff);
+
+    if (k === 2) { // and finally a crown
+      outlinedPath(() => {
+        ctx.moveTo(-30, -44); ctx.lineTo(-38, -82); ctx.lineTo(-17, -63); ctx.lineTo(0, -92);
+        ctx.lineTo(17, -63); ctx.lineTo(38, -82); ctx.lineTo(30, -44); ctx.quadraticCurveTo(0, -54, -30, -44);
+      }, '#ffd23f', 5);
+      circle(0, -64, 6, '#57c7ee', 3); circle(-38, -84, 5, '#f56cb4', 3); circle(38, -84, 5, '#f56cb4', 3); circle(0, -94, 5, '#f56cb4', 3);
+    }
     ctx.restore();
-  }
-
-  function drawSunflower(b) {
-    for (let i = 0; i < 10; i++) {
-      const a = i * Math.PI / 5 + (b.roar ? frame * 0.2 : Math.sin(frame * 0.02) * 0.15);
-      oval(Math.cos(a) * 54, Math.sin(a) * 54, 24, 15, '#e8572f', 4, a);
-    }
-    circle(0, 0, 48, b.flash ? '#fff' : '#ffc93c', 5);
-  }
-
-  function drawCactus(b) {
-    const wave = Math.sin(frame * 0.08) * 8, skin = b.flash ? '#fff' : '#35a37b';
-    // raised arms
-    [-1, 1].forEach(d => {
-      const pts = [[d * 40, 40], [d * 86, 40], [d * 88, -8 + wave * d]];
-      hose(pts, 34, INK); hose(pts, 25, skin);
-    });
-    outlinedPath(() => ctx.roundRect(-52, -72, 104, 140, 50), skin, 5);
-    // ribs and needles
-    curve(-38, -40, -46, 0, -38, 48, 3, 'rgba(0,60,40,.45)'); curve(38, -40, 46, 0, 38, 48, 3, 'rgba(0,60,40,.45)');
-    [[-52, -30], [-53, 20], [52, -30], [53, 20]].forEach(([x, y]) => {
-      const d = Math.sign(x);
-      curve(x, y, x + d * 7, y - 3, x + d * 14, y - 7, 3); curve(x, y, x + d * 7, y + 3, x + d * 14, y + 7, 3);
-    });
-    // a pink blossom for a hat
-    for (let i = 0; i < 5; i++) {
-      const a = Math.PI + i * Math.PI / 4;
-      oval(Math.cos(a) * 20, -74 + Math.sin(a) * 18, 15, 9, '#f56cb4', 3.5, a);
-    }
-    circle(0, -74, 9, '#ffd23f', 3);
-  }
-
-  function drawPumpkin(b) {
-    const skin = b.flash ? '#fff' : '#f07f1f', side = b.flash ? '#fff' : '#cf5f14';
-    // pointed leaf collar
-    for (let i = 0; i < 7; i++) {
-      const x = -66 + i * 22;
-      outlinedPath(() => { ctx.moveTo(x - 14, 40); ctx.lineTo(x, 82 - Math.abs(i - 3) * 6); ctx.lineTo(x + 14, 40); ctx.closePath(); }, '#7d4bb0', 4);
-    }
-    // wide ribbed body, side lobes first
-    oval(-46, 4, 36, 50, side, 5); oval(46, 4, 36, 50, side, 5);
-    oval(0, 4, 50, 56, skin, 5);
-    // crown
-    outlinedPath(() => {
-      ctx.moveTo(-36, -46); ctx.lineTo(-44, -88); ctx.lineTo(-20, -66); ctx.lineTo(0, -98);
-      ctx.lineTo(20, -66); ctx.lineTo(44, -88); ctx.lineTo(36, -46); ctx.closePath();
-    }, '#ffd23f', 5);
-    circle(0, -64, 6, '#e8572f', 3); circle(-44, -90, 5, '#f56cb4', 3); circle(44, -90, 5, '#f56cb4', 3); circle(0, -100, 5, '#f56cb4', 3);
   }
 
   // warnings before the lunge and the thorns, then the thorns themselves
