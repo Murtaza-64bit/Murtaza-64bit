@@ -12,7 +12,7 @@
 </head>
 <body>
 <canvas id="c" width="960" height="540"></canvas>
-<div class="hint">← → أو A D للحركة · مسافة / W للقفز · X أو J للإطلاق · 1 2 3 4 لاختيار الشخصية</div>
+<div class="hint">← → أو A D للحركة · مسافة / W للقفز · X أو J للإطلاق · 1 2 3 لاختيار الشخصية</div>
 <script>
 (() => {
   const canvas = document.getElementById('c');
@@ -40,7 +40,6 @@
 
   // ---------- the cast ----------
   const HEROES = [
-    { name: 'طوبة',  head: 'brick',  accent: '#c4532d', shorts: '#c4532d' },
     { name: 'كوبي', head: 'cup',    accent: '#d62828', shorts: '#d62828' },
     { name: 'مجّو',  head: 'mug',    accent: '#2a6fdb', shorts: '#2a6fdb' },
     { name: 'برّاد', head: 'teapot', accent: '#2f9e5b', shorts: '#7b3fa0' },
@@ -285,25 +284,6 @@
     grin(2, -99, open);
   }
 
-  // The walking brick: the whole body is one block with a face.
-  function drawBrick(hero, open) {
-    outlinedPath(() => ctx.roundRect(-34, -122, 68, 84, 7), hero.accent, 5);
-    // side shading and mortar lines
-    ctx.fillStyle = 'rgba(0,0,0,.18)';
-    ctx.fillRect(-31, -119, 10, 78);
-    [-103, -62].forEach(y => curve(-31, y, 0, y + 1, 31, y, 3, '#f1d9b5'));
-    curve(-10, -119, -10, -111, -10, -104, 3, '#f1d9b5');
-    curve(12, -61, 12, -52, 12, -41, 3, '#f1d9b5');
-    // chips
-    curve(22, -122, 24, -114, 30, -112, 2.5);
-    curve(-33, -54, -26, -52, -25, -45, 2.5);
-    pieEye(-5, -86, 9, 13);
-    pieEye(17, -86, 9, 13);
-    curve(-15, -101, -6, -107, 2, -100, 4);
-    curve(10, -100, 18, -107, 27, -101, 4);
-    grin(6, -68, open);
-  }
-
   // A hero with its feet at (0,0) in local space.
   function drawHero(p) {
     const moving = Math.abs(p.vx) > 0.1 && p.onGround;
@@ -316,7 +296,6 @@
     ctx.scale(p.face, 1);
 
     const HIP = -42, SHOULDER = -68;
-    const brick = p.hero.head === 'brick';
 
     [false, true].forEach(front => {
       const ph = front ? s : -s;
@@ -332,7 +311,7 @@
     ctx.translate(0, bob);
 
     const arm = front => {
-      const sx = (front ? 1 : -1) * (brick ? 31 : 9);
+      const sx = front ? 9 : -9;
       let elbow, hand;
       if (front && shooting) {
         elbow = [sx + 17, SHOULDER + 3]; hand = [sx + 33, SHOULDER + 1];
@@ -347,12 +326,6 @@
     };
 
     arm(false);
-    if (brick) {
-      drawBrick(p.hero, shooting || !p.onGround);
-      arm(true);
-      ctx.restore();
-      return;
-    }
     // torso and shorts
     oval(0, -62, 16, 20, SKIN);
     outlinedPath(() => {
@@ -370,7 +343,7 @@
     ctx.restore();
   }
 
-  // Enemy: a mean rubber ball that rolls along the ground.
+  // Enemy: a cheerful rubber ball that rolls along the ground.
   function drawBall(en) {
     const R = BALL_R;
     ctx.save();
@@ -397,13 +370,14 @@
     // the face stays upright, looking where it rolls (left)
     ctx.scale(-1, 1);
     pieEye(-7, -5, 7, 11); pieEye(11, -5, 7, 11);
-    curve(-19, -23, -9, -19, -1, -13, 4.5); curve(23, -23, 13, -19, 5, -13, 4.5);
-    outlinedPath(() => { ctx.moveTo(-13, 10); ctx.quadraticCurveTo(2, 14, 18, 8); ctx.quadraticCurveTo(4, 28, -13, 10); }, '#fff', 3);
-    curve(-9, 15, 2, 18, 13, 14, 2);
+    curve(-15, -19, -8, -26, -1, -20); curve(5, -20, 12, -26, 19, -19);
+    outlinedPath(() => { ctx.moveTo(-15, 7); ctx.quadraticCurveTo(2, 12, 19, 6); ctx.quadraticCurveTo(4, 33, -15, 7); }, '#5b1414', 3);
+    oval(3, 17, 7, 3.5, '#f07a7a', 1);
+    oval(-18, 7, 4, 2.5, '#ff9d9d', 0.5); oval(21, 6, 4, 2.5, '#ff9d9d', 0.5);
     ctx.restore();
   }
 
-  // Boss: an angry flower on a swaying stem.
+  // Boss: a happy flower on a swaying stem.
   function drawBoss(b) {
     ctx.save();
     ctx.translate(b.x, b.y);
@@ -416,10 +390,10 @@
     }
     circle(0, 0, 48, b.flash ? '#fff' : '#ffc93c', 5);
     pieEye(-17, -10, 11, 16); pieEye(13, -10, 11, 16);
-    curve(-32, -36, -17, -30, -5, -22, 6); curve(30, -36, 17, -30, 5, -22, 6);
-    outlinedPath(() => { ctx.moveTo(-30, 16); ctx.quadraticCurveTo(0, 8, 28, 16); ctx.quadraticCurveTo(0, 50, -30, 16); }, '#5b1414', 4);
-    ctx.fillStyle = '#fff';
-    for (let x = -22; x < 20; x += 12) { ctx.beginPath(); ctx.moveTo(x, 14); ctx.lineTo(x + 6, 23); ctx.lineTo(x + 12, 14); ctx.fill(); }
+    curve(-29, -30, -17, -43, -6, -31, 4); curve(3, -31, 14, -43, 26, -30, 4);
+    outlinedPath(() => { ctx.moveTo(-30, 10); ctx.quadraticCurveTo(0, 18, 28, 10); ctx.quadraticCurveTo(0, 52, -30, 10); }, '#5b1414', 4);
+    oval(-1, 27, 11, 5, '#f07a7a', 1);
+    oval(-34, 8, 7, 4, '#ff8f6b', 0.5); oval(32, 8, 7, 4, '#ff8f6b', 0.5);
     ctx.restore();
   }
 
@@ -480,14 +454,14 @@
       outlinedPath(() => ctx.rect(330, 18, 300, 18), '#fff3d6', 3);
       ctx.fillStyle = '#e8572f';
       ctx.fillRect(332, 20, 296 * Math.max(0, boss.hp) / 25, 14);
-      label('الزهرة الغاضبة', 480, 58, 18);
+      label('الزهرة السعيدة', 480, 58, 18);
     }
   }
 
   function drawSelect() {
     label('اختر شخصيتك', W / 2, 90, 46);
     HEROES.forEach((hero, i) => {
-      const x = 135 + i * 230;
+      const x = 240 + i * 240;
       outlinedPath(() => ctx.roundRect(x - 100, 130, 200, 310, 18), i === choice ? '#fff8e1' : '#efdcab', i === choice ? 8 : 3);
       ctx.save();
       ctx.translate(x, 390); ctx.scale(1.3, 1.3);
@@ -520,7 +494,7 @@
     if (scene !== 'select') return;
     const r = canvas.getBoundingClientRect();
     const x = (e.clientX - r.left) * W / r.width;
-    const i = HEROES.findIndex((h, n) => Math.abs(x - (135 + n * 230)) <= 100);
+    const i = HEROES.findIndex((h, n) => Math.abs(x - (240 + n * 240)) <= 100);
     if (i >= 0) { choice = i; start(); }
   });
 
