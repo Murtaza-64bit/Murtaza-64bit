@@ -1,6 +1,6 @@
 const KEYS = {
   KeyW: "up", ArrowUp: "up", KeyS: "down", ArrowDown: "down", KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right",
-  Space: "jump", ShiftLeft: "run", ShiftRight: "run", KeyE: "action", Enter: "action",
+  Space: "jump", ShiftLeft: "run", ShiftRight: "run", KeyJ: "action", Enter: "action",
 };
 
 /**
