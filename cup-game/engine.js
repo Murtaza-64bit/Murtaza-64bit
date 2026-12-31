@@ -92,11 +92,28 @@
     return body;
   }
 
-  // Keeps the target a bit left of centre and never scrolls past the map edges.
-  function followCamera(cam, target, viewWidth, mapWidth) {
-    const goal = Math.max(0, Math.min(mapWidth - viewWidth, target.x - viewWidth * 0.4));
-    cam.x += (goal - cam.x) * 0.15;
+  // One step of the player: running, jumping, sliding down walls and jumping off them.
+  // Returns 'jump' or 'walljump' when one happens. `wall` is -1, 0 or 1 afterwards.
+  function stepHero(p, map, move, jumped) {
+    let event = null;
+    p.lock = Math.max(0, (p.lock || 0) - 1);
+    if (!p.lock) { p.vx = move * 4.2; if (move) p.face = move; }
+    p.wall = !p.onGround && !p.lock && move && map.solidAt(p.x + move * (p.w / 2 + 3), p.y - 50) ? move : 0;
+    if (jumped && p.onGround) { p.vy = -12.5; event = 'jump'; }
+    else if (jumped && p.wall) {
+      p.vy = -12; p.vx = -p.wall * 4.6; p.face = -p.wall; p.lock = 10; p.wall = 0; event = 'walljump';
+    }
+    p.vy = Math.min(p.vy + 0.65, p.wall && p.vy > 0 ? 2.2 : 14);
+    moveBody(p, map);
+    return event;
   }
 
-  root.Engine = { STEP, createInput, createLoop, createTileMap, moveBody, followCamera };
+  // Keeps the target a bit left of centre and never scrolls past the map edges.
+  function followCamera(cam, target, viewWidth, viewHeight, map) {
+    const clamp = (v, max) => Math.max(0, Math.min(max, v));
+    cam.x += (clamp(target.x - viewWidth * 0.4, map.width - viewWidth) - cam.x) * 0.15;
+    cam.y += (clamp(target.y - viewHeight * 0.65, map.height - viewHeight) - cam.y) * 0.12;
+  }
+
+  root.Engine = { STEP, createInput, createLoop, createTileMap, moveBody, stepHero, followCamera };
 })(typeof window !== 'undefined' ? window : globalThis);

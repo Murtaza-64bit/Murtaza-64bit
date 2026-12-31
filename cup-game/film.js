@@ -78,12 +78,12 @@
   });
 
   window.Film = {
-    background(ctx, camX) {
+    background(ctx, camX, lift = 0) {
       ctx.drawImage(sky, 0, 0);
       [[far, 0.15], [near, 0.4]].forEach(([img, speed]) => {
         const x = -((camX * speed) % W);
-        ctx.drawImage(img, x, 0);
-        ctx.drawImage(img, x + W, 0);
+        ctx.drawImage(img, x, lift * speed);
+        ctx.drawImage(img, x + W, lift * speed);
       });
     },
     // grain, scratches, dust and flicker, drawn last; changes 12 times a second like old film
