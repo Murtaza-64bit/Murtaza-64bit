@@ -39,9 +39,15 @@
     { name: 'برّاد', head: 'teapot', accent: '#2f9e5b', shorts: '#7b3fa0' },
   ];
 
-  const BALL_R = 22, BOSS_HP = 1500, PHASES = 5;
+  const BALL_R = 22, BOSS_HP = 900, PHASES = 3;
   // The most health the boss can lose per frame: with this, the fight lasts four minutes at the very least.
   const BOSS_DPF = BOSS_HP / (240 * 60);
+  // powers each phase may use: every phase adds three new ones to the last
+  const POWERS = [
+    ['seeds', 'lunge', 'thorns'],
+    ['seeds', 'lunge', 'thorns', 'rain', 'minions', 'beam'],
+    ['seeds', 'lunge', 'thorns', 'rain', 'minions', 'beam', 'ring', 'homing', 'quake'],
+  ];
   const WEAPONS = [{ name: 'رشاش', color: '#57c7ee' }, { name: 'منتشر', color: '#f0563a' }];
   let scene = 'select', choice = 0, frame = 0;
   let map, player, bullets, seeds, enemies, coins, boss, bossSpot, cam, safe, coinCount, hp, invuln;
@@ -194,6 +200,12 @@
     if (boss) updateBoss(boss, p, hitsPlayer);
 
     seeds.forEach(d => {
+      if (d.homing && d.life > 120) { // homing seeds curve towards the hero for a while
+        const sp = Math.hypot(d.vx, d.vy), a = Math.atan2(player.y - 50 - d.y, player.x - d.x);
+        const nx = d.vx * 0.93 + Math.cos(a) * sp * 0.07, ny = d.vy * 0.93 + Math.sin(a) * sp * 0.07;
+        const m = Math.hypot(nx, ny) || 1;
+        d.vx = nx / m * sp; d.vy = ny / m * sp;
+      }
       d.x += d.vx; d.y += d.vy; d.life--;
       if (hitsPlayer(d.x, d.y, 8)) { hurt(); d.life = 0; }
     });
@@ -247,8 +259,8 @@
     if (++p.heal >= 50) { p.heal = 0; cards -= 2; hp++; Sound.play('parry'); }
   }
 
-  // The boss always shows what is coming before it strikes. It has five phases,
-  // and each one adds a new power: thorns, seed rain, ball minions, the beam, the ring.
+  // The boss always shows what is coming before it strikes. It has three phases,
+  // and each one adds three new powers and a new form.
   function updateBoss(b, p, hitsPlayer) {
     b.t++;
     b.flash = Math.max(0, b.flash - 1);
@@ -267,14 +279,14 @@
     }
 
     if (b.mode === 'idle') {
-      if (b.t >= [80, 70, 62, 56, 48][k]) {
-        const powers = ['seeds', 'lunge', 'thorns', 'rain', 'minions', 'beam', 'ring'].slice(0, [2, 3, 4, 6, 7][k]);
+      if (b.t >= [80, 64, 50][k]) {
+        const powers = POWERS[k];
         // open every phase with its newest power
         b.attack = b.fresh || powers[b.turn++ % powers.length];
         b.fresh = null;
         if (b.attack === 'minions' && enemies.filter(e => e.alive && e.minion).length) b.attack = 'seeds';
         if (b.attack === 'lunge') b.aim = { x: Math.max(bossSpot.x - 340, Math.min(p.x, bossSpot.x)), y: bossSpot.y - 40 };
-        if (b.attack === 'thorns') b.vines = (k < 3 ? [-150, 0, 150] : [-300, -150, 0, 150, 300]).map(d => ({ x: p.x + d, h: 0 }));
+        if (b.attack === 'thorns') b.vines = (k < 2 ? [-150, 0, 150] : [-300, -150, 0, 150, 300]).map(d => ({ x: p.x + d, h: 0 }));
         if (b.attack === 'rain') b.drops = [-260, -130, 0, 130, 260].map(d => p.x + d + (Math.random() - 0.5) * 40);
         if (b.attack === 'beam') {
           b.beamLow = !b.beamLow; // low: jump over it. high: stay on the ground.
@@ -283,12 +295,12 @@
         next('tell');
       }
     } else if (b.mode === 'tell') {
-      if (b.t >= [62, 58, 55, 52, 48][k]) next('act');
+      if (b.t >= [62, 55, 48][k]) next('act');
     } else if (b.attack === 'seeds') {
       if (b.t % 26 === 1) {
         const a = Math.atan2(p.y - 50 - b.y, p.x - b.x);
         b.shots = (b.shots || 0) + 1;
-        (k >= 3 ? [-0.3, 0, 0.3] : [0]).forEach(d => seed(b.x - 20, b.y + 10, a + d, 3.4 + k * 0.2, b.shots % 2 === 0 && d === 0));
+        (k >= 2 ? [-0.3, 0, 0.3] : [0]).forEach(d => seed(b.x - 20, b.y + 10, a + d, 3.4 + k * 0.2, b.shots % 2 === 0 && d === 0));
       }
       if (b.t >= (k >= 2 ? 79 : 53)) next('idle');
     } else if (b.attack === 'lunge') {
@@ -314,6 +326,20 @@
       const body = b.beam.y > p.y - 108 && b.beam.y < p.y + 6; // does it cross the hero?
       if (p.x < b.x && body) hurt();
       if (b.t >= 18) { b.beam = null; next('idle'); }
+    } else if (b.attack === 'homing') {
+      if (b.t === 1) {
+        const a = Math.atan2(p.y - 50 - b.y, p.x - b.x);
+        [-0.35, 0, 0.35].forEach(d => seeds.push({ x: b.x - 20, y: b.y + 10, vx: Math.cos(a + d) * 3, vy: Math.sin(a + d) * 3, life: 260, pink: false, homing: true }));
+      }
+      if (b.t >= 60) next('idle');
+    } else if (b.attack === 'quake') {
+      // a low shockwave runs along the ground from the boss: jump over it
+      if (b.t === 1) b.wave = { x: b.x - 40 };
+      if (b.wave) {
+        b.wave.x -= 7;
+        if (p.onGround && Math.abs(p.x - b.wave.x) < 22) hurt();
+      }
+      if (b.t >= 80) { b.wave = null; next('idle'); }
     } else { // ring: seeds in every direction, twice
       if (b.t === 1 || b.t === 30) {
         for (let i = 0; i < 10; i++) seed(b.x, b.y, i * Math.PI / 5 + (b.t === 1 ? 0 : 0.31), 2.8, i === 5);
@@ -337,8 +363,8 @@
     if (b.phase < PHASES && b.hp <= BOSS_HP * (PHASES - b.phase) / PHASES) {
       b.phase++; bossPhase = b.phase; // losing from here on restarts at this phase
       b.hp = BOSS_HP * (PHASES - b.phase + 1) / PHASES;
-      b.roar = 90; b.x = bossSpot.x; b.y = b.rest; b.vines = []; b.drops = []; b.beam = null;
-      b.fresh = [null, 'thorns', 'rain', 'minions', 'ring'][b.phase - 1];
+      b.roar = 90; b.x = bossSpot.x; b.y = b.rest; b.vines = []; b.drops = []; b.beam = null; b.wave = null;
+      b.fresh = [null, 'rain', 'homing'][b.phase - 1];
       seeds = []; hp = Math.min(3, hp + 1); shake = 20; Sound.play('win');
     }
   }
@@ -639,14 +665,21 @@
     if (b.roar) ctx.translate(Math.sin(frame * 2.3) * 9, Math.cos(frame * 1.9) * 6);
     // winding up: the whole head trembles
     if (b.mode === 'tell') ctx.translate(Math.sin(frame * 1.7) * 5, 0);
-    for (let i = 0; i < 10; i++) {
-      const a = i * Math.PI / 5 + (b.roar ? frame * 0.2 : Math.sin(frame * 0.02) * 0.15);
-      oval(Math.cos(a) * 54, Math.sin(a) * 54, 24, 15, '#e8572f', 4, a);
+    const k = b.phase - 1;
+    if (k >= 1) { // leaf arms grow in the second form
+      oval(-72, 36, 24, 9, '#4fa857', 4, 0.6); oval(72, 36, 24, 9, '#4fa857', 4, -0.6);
     }
-    circle(0, 0, 48, b.flash ? '#fff' : b.phase === PHASES ? '#ff9a3c' : '#ffc93c', 5);
+    const petals = [10, 12, 14][k];
+    for (let i = 0; i < petals; i++) {
+      const a = i * Math.PI * 2 / petals + (b.roar ? frame * 0.2 : Math.sin(frame * 0.02) * 0.15);
+      oval(Math.cos(a) * 54, Math.sin(a) * 54, 24, 15, ['#e8572f', '#ff8fc8', '#b3261e'][k], 4, a);
+    }
+    circle(0, 0, 48, b.flash ? '#fff' : ['#ffc93c', '#f7b5e0', '#ff9a3c'][k], 5);
     pieEye(-17, -10, 11, 16); pieEye(13, -10, 11, 16);
-    curve(-29, -30, -17, -43, -6, -31, 4); curve(3, -31, 14, -43, 26, -30, 4);
+    if (k === 2) { curve(-30, -44, -16, -34, -4, -26, 5); curve(30, -44, 16, -34, 4, -26, 5); } // angry brows
+    else { curve(-29, -30, -17, -43, -6, -31, 4); curve(3, -31, 14, -43, 26, -30, 4); }
     if (b.attack === 'seeds' && b.mode !== 'idle') oval(-2, 22, 13, b.mode === 'tell' ? 9 + b.t / 8 : 14, '#6b1f14', 5);
+    else if (k === 2) oval(0, 24, 20, 12, '#6b1f14', 5); // roaring
     else curve(-28, 14, 0, 42, 26, 14, 6);
     oval(-34, 8, 7, 4, '#ff8f6b', 0.5); oval(32, 8, 7, 4, '#ff8f6b', 0.5);
     ctx.restore();
@@ -671,6 +704,9 @@
         warn(cam.x + 40, b.beam.y);
       }
     }
+    if (b.mode === 'tell' && b.attack === 'quake') warn(b.x - 40, b.floor - 26);
+    if (b.wave) outlinedPath(() => ctx.roundRect(b.wave.x - 26, b.floor - 26, 52, 26, 12), '#e8572f', 4);
+    if (b.mode === 'tell' && b.attack === 'homing') warn(b.x - 20, b.y - 40);
     b.vines.forEach(v => {
       if (b.mode === 'tell') { warn(v.x, b.floor - 26); return; }
       if (v.h <= 0) return;
