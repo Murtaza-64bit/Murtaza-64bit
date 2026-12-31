@@ -757,7 +757,7 @@ function roadChain(S){const ci=S.findIndex(q=>q[0]==='c'),A=S.slice(0,ci),B=S.sl
  const harder=q=>{if(q[0]!=='g'&&q[0]!=='t')return q;const k=q[0]==='g'?2:3,c=q.slice();c[k]=(q[k]||[]).map(([x,t])=>[x,HARD[t]||t]);return c};
  const main=[['g',1400,[[360,'mini'],[760,'knight'],[1120,'mini']]]];
  const climb=[['g',420],['p',720,[[180,50,150],[500,120,150]]],['u',110],['g',640,[[340,'moth']]],['p',660,[[170,40,140,80],[480,100,140]]],['u',110],['g',760,[[300,'mini'],[560,'imp']]],['p',340],['u',-110],['g',520,[[300,'blob']]],['u',-110],['g',500]];
- return[...A,...main,['c'],...B,...climb,['c'],...A.map(harder),...main,...B.map(harder),['c'],...climb,...B,...main,['c'],...A,...climb,...B.map(harder),['c'],...A.map(harder),...climb,...main,['c'],['g',1600,[[900,'elite']]],['c'],['e']]}
+ return[...A,...main,['g',400],...B,...climb,['c'],...A.map(harder),...main,...B.map(harder),['g',400],...climb,...B,...main,['c'],...A,...climb,...B.map(harder),['g',400],...A.map(harder),...climb,...main,['c'],['g',1600,[[900,'elite']]],['g',400],['e']]}
 function lvBuild(id){const R0=ROAD[id],v={id,w:0,elite:null,gr:[],trap:[],foe:[],mark:[],hearts:[],npc:null,low:560,top:560};let x=0,y=560;const P=[];
  const foe=(t,px,py,a,b,big)=>{const D=FOE[t],hp=Math.round(D.hp*(big?3.5:1)*(G.easy?.7:1));v.foe.push({t,D,big,x:px,y:py,hx:px,a:a+30,b:b-30,f:-1,hp,max:hp,h:D.h*(big?1.75:1),st:'walk',tm:rnd(.2,1),n:0,step:rnd(0,90),oy:0,rot:0,fl:0})};
  const traps=L=>{for(const [k,dx,w]of L||[]){v.trap.push(k==='pend'?{k,x:x+dx,y:y-430,L:330,r:46,p:dx}:{k,x:x+dx,y,w:w||90,p:dx*.01})}};
@@ -774,7 +774,7 @@ function lvBuild(id){const R0=ROAD[id],v={id,w:0,elite:null,gr:[],trap:[],foe:[]
   if(k==='e'){land(1250);foe('mini',x+720,y,x+330,x+980,1);v.boss=v.foe[v.foe.length-1];v.door={x:x+1090,y};x+=1250}
   v.low=Math.max(v.low,y);v.top=Math.min(v.top,y)}
  v.w=x;v.plats=P;return v}
-function lvStart(i,at=0){wipe();G.bi=i;G.tilt=G.dark=G.water=G.lava=G.slow=0;G.parts=[];G.fx=[];G.big=null;const d=BOSSES[i],L=lvBuild(d.id);G.lv=L;L.at=at;L.sink=ROAD[d.id].sink;
+function lvStart(i,at=0){wipe();G.bi=i;G.tilt=G.dark=G.water=G.lava=G.slow=0;G.parts=[];G.fx=[];G.big=null;const d=BOSSES[i],L=lvBuild(d.id);G.lv=L;at=Math.min(at,L.mark.length);L.at=at;L.sink=ROAD[d.id].sink;
  rigLoad(d.id);dye(d.id);G.b={d,i,ph:0,img:d.id+1,x:0,y:0,h:200,w:200,f:-1,S:1,t:0,inv:0,stun:0,flash:0,po:{...P0},al:0,hp:1,max:1};G.p=newHero();const m=at?L.mark[at-1]:{x:150,y:560};G.p.x=m.x;G.p.y=m.y;L.safe={...m};G.plats=L.plats;L.cx=clamp(m.x-560,0,L.w-W);L.cy=m.y-500;
  G.mode='play';if(!at)say(ROAD[d.id].n,2.4);UI.hide()}
 
