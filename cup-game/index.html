@@ -33,7 +33,7 @@
   const CUP = '#fbfbf7';
 
   // ---------- the cast ----------
-  const HERO = { accent: '#d62828', shorts: '#d62828' };
+  const HERO = { accent: '#2a6fdb', shorts: '#2a6fdb' };
 
   const BALL_R = 22, BOSS_HP = 450, PHASES = 3;
   // The most health the boss can lose per frame: with this, the fight lasts two minutes at the very least.
@@ -465,17 +465,19 @@
 
   // The head is drawn around (0, -110).
   function drawHead(hero) {
-    // handle
-    curve(-28, -124, -52, -114, -26, -98, 11);
-    curve(-28, -124, -52, -114, -26, -98, 5, CUP);
-    outlinedPath(() => { ctx.moveTo(-32, -134); ctx.bezierCurveTo(-34, -78, 34, -78, 32, -134); ctx.closePath(); }, CUP, 4);
-    oval(0, -134, 32, 10, CUP, 4);
-    oval(0, -133, 25, 6, '#e9dcc3', 2);
-    // straw
-    outlinedPath(() => { ctx.moveTo(8, -133); ctx.lineTo(14, -162); ctx.lineTo(28, -170); ctx.lineTo(30, -163); ctx.lineTo(21, -158); ctx.lineTo(16, -133); ctx.closePath(); }, hero.accent, 3);
-    curve(11, -147, 14, -146, 18, -145, 3, '#fff');
-    curve(-25, -122, -25, -98, -5, -95, 6, 'rgba(120,100,80,.28)');
-    curve(25, -121, 26, -112, 21, -104, 4, '#fff');
+    curve(-24, -126, -52, -112, -24, -94, 13);
+    curve(-24, -126, -52, -112, -24, -94, 7, hero.accent);
+    outlinedPath(() => ctx.roundRect(-27, -144, 54, 60, [6, 6, 16, 16]), CUP, 4);
+    ctx.fillStyle = hero.accent;
+    ctx.fillRect(-25, -138, 50, 9); ctx.fillRect(-25, -93, 50, 4);
+    oval(0, -144, 27, 8, CUP, 4);
+    oval(0, -143, 20, 4.5, '#6f4326', 2);
+    curve(-20, -126, -22, -100, -17, -92, 7, 'rgba(120,100,80,.25)');
+    curve(20, -124, 21, -114, 20, -106, 4, '#fff');
+    // steam
+    const w = Math.sin(frame * 0.1) * 4;
+    curve(-5, -154, -13 + w, -165, -4, -176, 3, 'rgba(20,17,15,.45)');
+    curve(9, -154, 17 - w, -163, 9, -172, 3, 'rgba(20,17,15,.45)');
     // face
     pieEye(-8, -119, 9, 12.5);
     pieEye(12, -119, 9, 12.5);
@@ -559,7 +561,7 @@
     ctx.translate(0, -75);
     ctx.rotate(moving ? s * 0.05 : Math.sin(frame * 0.04) * 0.025);
     ctx.scale(1.2, 1.2);
-    ctx.translate(0, 92); // the chin sits on the shoulders
+    ctx.translate(0, 84); // the chin sits on the shoulders
     drawHead(p.hero);
     ctx.restore();
     arm(true);
