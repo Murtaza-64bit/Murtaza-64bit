@@ -42,12 +42,8 @@
   const BALL_R = 22, BOSS_HP = 900, PHASES = 3;
   // The most health the boss can lose per frame: with this, the fight lasts four minutes at the very least.
   const BOSS_DPF = BOSS_HP / (240 * 60);
-  // powers each phase may use: every phase adds three new ones to the last
-  const POWERS = [
-    ['seeds', 'lunge', 'thorns'],
-    ['seeds', 'lunge', 'thorns', 'rain', 'minions', 'beam'],
-    ['seeds', 'lunge', 'thorns', 'rain', 'minions', 'beam', 'ring', 'homing', 'quake'],
-  ];
+  // the boss's full set of powers; every phase uses all of them
+  const POWERS = ['seeds', 'lunge', 'thorns', 'rain', 'minions', 'beam', 'ring', 'homing', 'quake'];
   const WEAPONS = [{ name: 'رشاش', color: '#57c7ee' }, { name: 'منتشر', color: '#f0563a' }];
   let scene = 'select', choice = 0, frame = 0;
   let map, player, bullets, seeds, enemies, coins, boss, bossSpot, cam, safe, coinCount, hp, invuln;
@@ -259,8 +255,8 @@
     if (++p.heal >= 50) { p.heal = 0; cards -= 2; hp++; Sound.play('parry'); }
   }
 
-  // The boss always shows what is coming before it strikes. It has three phases,
-  // and each one adds three new powers and a new form.
+  // The boss always shows what is coming before it strikes. It has three phases;
+  // each phase changes only its look.
   function updateBoss(b, p, hitsPlayer) {
     b.t++;
     b.flash = Math.max(0, b.flash - 1);
@@ -268,7 +264,7 @@
     if (b.mode === 'idle' && b.y > b.rest) { b.y -= 4; b.t = 0; return; } // rising, harmless
 
     const next = mode => { b.mode = mode; b.t = 0; };
-    const k = b.phase - 1;
+    const k = 0; // every phase fights the same way; only the look changes
     const seed = (x, y, angle, speed, pink, life = 260) =>
       seeds.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life, pink });
 
@@ -280,7 +276,7 @@
 
     if (b.mode === 'idle') {
       if (b.t >= [80, 64, 50][k]) {
-        const powers = POWERS[k];
+        const powers = POWERS;
         // open every phase with its newest power
         b.attack = b.fresh || powers[b.turn++ % powers.length];
         b.fresh = null;
@@ -364,7 +360,7 @@
       b.phase++; bossPhase = b.phase; // losing from here on restarts at this phase
       b.hp = BOSS_HP * (PHASES - b.phase + 1) / PHASES;
       b.roar = 90; b.x = bossSpot.x; b.y = b.rest; b.vines = []; b.drops = []; b.beam = null; b.wave = null;
-      b.fresh = [null, 'rain', 'homing'][b.phase - 1];
+      b.fresh = null;
       seeds = []; hp = Math.min(3, hp + 1); shake = 20; Sound.play('win');
     }
   }
