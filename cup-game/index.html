@@ -33,7 +33,7 @@
   const CUP = '#fbfbf7';
 
   // ---------- the cast ----------
-  const HERO = { accent: '#4a9be8', shorts: '#23418f' };
+  const HERO = { accent: '#2a6fdb', shorts: '#2a6fdb' };
 
   const BALL_R = 22, BOSS_HP = 450, PHASES = 3;
   // The most health the boss can lose per frame: with this, the fight lasts two minutes at the very least.
@@ -441,16 +441,16 @@
     ctx.restore();
   }
 
-  // Round yellow boot with a white sole.
+  // Big rounded shoe with a shine.
   function shoe(x, y) {
     outlinedPath(() => {
-      ctx.moveTo(x - 9, y + 2);
-      ctx.bezierCurveTo(x - 11, y - 12, x + 4, y - 11, x + 6, y - 5);
-      ctx.bezierCurveTo(x + 17, y - 8, x + 21, y - 2, x + 18, y + 2);
+      ctx.moveTo(x - 9, y + 4);
+      ctx.bezierCurveTo(x - 14, y - 10, x + 3, y - 13, x + 7, y - 6);
+      ctx.bezierCurveTo(x + 22, y - 10, x + 26, y + 5, x + 15, y + 5);
       ctx.closePath();
-    }, '#f4b62c', 3.5);
-    outlinedPath(() => ctx.roundRect(x - 10, y + 1, 29, 5, 2.5), '#fffdf4', 2.5);
-    curve(x - 5, y - 6, x - 2, y - 8, x + 1, y - 7, 2.5, '#fff0b8');
+    }, '#8a4b2a', 3.5);
+    curve(x + 10, y - 5, x + 18, y - 5, x + 19, y, 2.5, '#f6d3a8');
+    curve(x - 8, y + 2, x + 4, y + 5, x + 17, y + 2, 2, '#4d2715');
   }
 
   // Classic 1930s "pie-cut" eye.
@@ -465,39 +465,45 @@
     ctx.fill();
   }
 
-  // The head is drawn around (0, -110): a small, squat blue mug of cocoa.
+  // The head is drawn around (0, -110): a china mug drawn like a 1930s cartoon, flat ink and paint.
   function drawHead(hero) {
-    // little ear-like handle
-    curve(-22, -122, -42, -122, -35, -106, 12); curve(-35, -106, -32, -96, -20, -100, 12);
-    curve(-22, -122, -42, -122, -35, -106, 6, hero.accent); curve(-35, -106, -32, -96, -20, -100, 6, hero.accent);
-
-    // body: wide at the rim, round at the bottom
-    outlinedPath(() => {
-      ctx.moveTo(-28, -134);
-      ctx.bezierCurveTo(-28, -104, -22, -84, 0, -84);
-      ctx.bezierCurveTo(22, -84, 28, -104, 28, -134);
+    // handle
+    curve(-24, -128, -50, -124, -45, -108, 13); curve(-45, -108, -40, -92, -20, -97, 13);
+    curve(-24, -128, -50, -124, -45, -108, 6, CUP); curve(-45, -108, -40, -92, -20, -97, 6, CUP);
+    const body = () => {
+      ctx.moveTo(-30, -137);
+      ctx.bezierCurveTo(-34, -96, -24, -83, 0, -83);
+      ctx.bezierCurveTo(24, -83, 34, -96, 30, -137);
       ctx.closePath();
-    }, hero.accent, 4);
-    curve(-21, -122, -21, -100, -9, -91, 5, 'rgba(10,30,90,.25)');
-    curve(22, -126, 22, -117, 19, -110, 3.5, '#d8ecff');
+    };
+    outlinedPath(body, CUP, 4.5);
+    ctx.save(); ctx.beginPath(); body(); ctx.clip();
+    curve(-35, -131, 0, -119, 35, -131, 7, hero.accent);
+    curve(-27, -122, -28, -96, -10, -87, 7, 'rgba(150,120,90,.25)');
+    ctx.restore();
+    ctx.beginPath(); body(); ctx.strokeStyle = INK; ctx.lineWidth = 4.5; ctx.stroke();
+    curve(25, -117, 26, -108, 22, -101, 3.5, '#fff');
 
-    // white enamel rim, cocoa and two bobbing marshmallows
-    oval(0, -134, 29, 9, '#fffdf4', 4);
-    oval(0, -133.5, 22, 5.5, '#6f4326', 2);
-    const bob = Math.sin(frame * 0.09) * 1.2;
-    ctx.save(); ctx.translate(-8, -137 + bob); ctx.rotate(-0.3); outlinedPath(() => ctx.roundRect(-6, -5, 12, 10, 3.5), '#fff', 2.5); ctx.restore();
-    ctx.save(); ctx.translate(7, -136 - bob); ctx.rotate(0.35); outlinedPath(() => ctx.roundRect(-5, -4.5, 10, 9, 3), '#ffd3e0', 2.5); ctx.restore();
+    // open top, drink, and a bent striped straw
+    oval(0, -137, 30, 9.5, CUP, 4.5);
+    oval(0, -136.5, 23, 6, '#6f4326', 2);
+    const straw = [[6, -137], [13, -161], [28, -168]];
+    hose(straw, 6, '#fffdf4');
+    ctx.save(); ctx.setLineDash([5, 6]); ctx.lineCap = 'butt';
+    ctx.beginPath(); straw.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+    ctx.strokeStyle = '#d62828'; ctx.lineWidth = 6; ctx.stroke(); ctx.restore();
 
-    // face: two close-set eyes and a closed, happy smile
-    pieEye(-3, -113, 7.5, 11.5);
-    pieEye(13, -113, 7.5, 11.5);
-    curve(-10, -126, -4, -131, 2, -126, 2.5);
-    curve(9, -126, 15, -131, 21, -125, 2.5);
-    oval(-12, -100, 4.5, 3, 'rgba(255,130,150,.85)', 0.3);
-    oval(20, -99, 3.5, 2.8, 'rgba(255,130,150,.85)', 0.3);
-    curve(-5, -100, 5, -90, 16, -99, 3);
-    curve(-7, -102, -5, -100, -4, -97, 2.2);
-    curve(14, -96, 16, -98, 18, -101, 2.2);
+    // face: tall pie eyes side by side, a red button nose and a wide closed grin
+    pieEye(-6, -110, 9, 14);
+    pieEye(12, -110, 9, 14);
+    curve(-17, -124, -10, -131, -2, -125, 3);
+    curve(8, -126, 17, -130, 23, -122, 3);
+    oval(-19, -97, 5, 3, 'rgba(240,110,110,.6)', 0.5);
+    curve(-17, -100, -1, -79, 20, -97, 4);
+    curve(-20, -101, -17, -100, -14, -96, 3);
+    curve(17, -93, 20, -97, 23, -99, 3);
+    oval(21, -101, 8, 6, '#e23b2e', 3);
+    oval(23.5, -103.5, 2.4, 1.7, '#ffd9cf', 0.3, -0.5);
   }
 
   // A hero with its feet at (0,0) in local space.
@@ -582,14 +588,12 @@
     }, p.hero.shorts, 3.5);
     circle(-6, -50, 3, '#fff3d6', 2);
     circle(8, -50, 3, '#fff3d6', 2);
-    [-1, 1].forEach(d => outlinedPath(() => { ctx.moveTo(1, -68); ctx.lineTo(1 + d * 11, -74); ctx.lineTo(1 + d * 11, -62); ctx.closePath(); }, '#e23b2e', 2.5));
-    circle(1, -68, 3.2, '#e23b2e', 2.5);
 
     // big head resting on the shoulders, tilting a little with each step
     ctx.save();
     ctx.translate(0, -75);
     ctx.rotate(moving ? s * 0.05 : Math.sin(frame * 0.04) * 0.025);
-    ctx.scale(1.08, 1.08);
+    ctx.scale(1.12, 1.12);
     ctx.translate(0, 84); // the chin sits on the shoulders
     drawHead(p.hero);
     ctx.restore();
