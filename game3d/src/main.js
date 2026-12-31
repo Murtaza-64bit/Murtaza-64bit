@@ -121,6 +121,7 @@ function resolveSlash(big) {
       } else {
         giant.hurt(4);
         bursts.burst(b, { colors: ["#fff", "#c9a7ff"], count: 24 });
+        giant.flash();
         sound.play("hit", { loud: 1.2 });
       }
       shake.add(0.5);
@@ -131,6 +132,9 @@ function resolveSlash(big) {
   if (d < REACH) {
     const onWeak = giant.exposed && weakDistance < WEAK_REACH;
     giant.hurt(onWeak ? 3 : 1);
+    giant.flash();
+    // A spark where the blade meets the giant's side.
+    bursts.burst({ x: (p.x + b.x) / 2, y: 1.6, z: (p.z + b.z) / 2 }, { colors: ["#fff3b0", "#ffd166"], count: 10, speed: 3, life: 0.35 });
     if (onWeak) {
       bursts.burst(weak, { colors: ["#ff3046", "#ffd0d6"], count: 18 });
       hud.note("نقطة الضعف!", 0.8);

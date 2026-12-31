@@ -53,7 +53,7 @@ export function createGiant(scene, ctx) {
   }
   // The weak point: a crystal on the chest. Dull while covered, bright when open.
   const weakMaterial = new THREE.MeshStandardMaterial({ color: "#5a1d2a", emissive: RED, emissiveIntensity: 0.2, roughness: 0.3 });
-  const weak = part(new THREE.OctahedronGeometry(0.42), weakMaterial, 0, 2.5, 1.3);
+  const weak = part(new THREE.OctahedronGeometry(0.5), weakMaterial, 0, 2.5, 1.32);
 
   const giant = {
     pos: root.position,
@@ -103,8 +103,13 @@ export function createGiant(scene, ctx) {
       dough.color.set(form === 3 ? "#b5642e" : form === 2 ? "#c58b56" : "#c58b56");
       flame.emissiveIntensity = form === 3 ? 1.2 : 0.6;
     },
+    /** A short white flash on the body, so that every hit can be seen. */
+    flash() { flashTime = 0.14; },
     update(dt) {
       this.dt = dt;
+      flashTime = Math.max(0, flashTime - dt);
+      dough.emissive.set("#ffffff");
+      dough.emissiveIntensity = flashTime * 5;
       const t = performance.now() / 1000;
       if (this.dead) {
         root.rotation.x = Math.min(Math.PI / 2, root.rotation.x + dt * 1.2);
@@ -133,7 +138,7 @@ export function createGiant(scene, ctx) {
     },
   };
 
-  let script = null, wait = 1.6, last = -1;
+  let script = null, wait = 1.6, last = -1, flashTime = 0;
 
   // ---- Helpers for attacks ----
   const planar = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
