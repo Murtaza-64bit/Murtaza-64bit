@@ -34,7 +34,7 @@
 
   // ---------- the cast ----------
   const HEROES = [
-    { name: 'كوبي', head: 'cup',    accent: '#d62828', shorts: '#d62828' },
+    { name: 'بطبوط', head: 'duck',   accent: '#ffd23f', shorts: '#d62828', skin: '#ffd23f', leg: '#f28c28' },
     { name: 'مجّو',  head: 'mug',    accent: '#2a6fdb', shorts: '#2a6fdb' },
     { name: 'برّاد', head: 'teapot', accent: '#2f9e5b', shorts: '#7b3fa0' },
   ];
@@ -341,19 +341,8 @@
 
   // Heads are drawn around (0, -110).
   function drawHead(hero) {
-    if (hero.head === 'cup') {
-      // handle
-      curve(-28, -124, -52, -114, -26, -98, 11);
-      curve(-28, -124, -52, -114, -26, -98, 5, CUP);
-      outlinedPath(() => { ctx.moveTo(-32, -134); ctx.bezierCurveTo(-34, -78, 34, -78, 32, -134); ctx.closePath(); }, CUP, 4);
-      oval(0, -134, 32, 10, CUP, 4);
-      oval(0, -133, 25, 6, '#e9dcc3', 2);
-      // straw
-      outlinedPath(() => { ctx.moveTo(8, -133); ctx.lineTo(14, -162); ctx.lineTo(28, -170); ctx.lineTo(30, -163); ctx.lineTo(21, -158); ctx.lineTo(16, -133); ctx.closePath(); }, hero.accent, 3);
-      curve(11, -147, 14, -146, 18, -145, 3, '#fff');
-      curve(-25, -122, -25, -98, -5, -95, 6, 'rgba(120,100,80,.28)');
-      curve(25, -121, 26, -112, 21, -104, 4, '#fff');
-    } else if (hero.head === 'mug') {
+    if (hero.head === 'duck') return drawDuckHead(hero);
+    if (hero.head === 'mug') {
       curve(-24, -126, -52, -112, -24, -94, 13);
       curve(-24, -126, -52, -112, -24, -94, 7, hero.accent);
       outlinedPath(() => ctx.roundRect(-27, -144, 54, 60, [6, 6, 16, 16]), CUP, 4);
@@ -392,6 +381,42 @@
     oval(22, -110.5, 2.4, 1.6, '#ffd9cf', 0.3, -0.5);
   }
 
+  function drawDuckHead(hero) {
+    // feather tuft
+    curve(-4, -148, -14, -172, -22, -164, 9); curve(-4, -148, -14, -172, -22, -164, 4, hero.skin);
+    curve(2, -149, 2, -176, -8, -176, 9); curve(2, -149, 2, -176, -8, -176, 4, hero.skin);
+    circle(0, -119, 33, hero.skin, 4);
+    curve(-27, -116, -24, -93, -4, -90, 6, 'rgba(190,120,0,.35)'); // shade
+    curve(18, -143, 27, -136, 29, -127, 4, '#fff8d0');
+    pieEye(-8, -126, 9, 13);
+    pieEye(12, -126, 9, 13);
+    curve(-18, -141, -10, -147, -2, -142, 3.5);
+    curve(6, -142, 14, -147, 22, -141, 3.5);
+    oval(-20, -106, 5.5, 3.5, 'rgba(240,110,90,.6)', 0.5);
+    // closed, smiling bill: lower half first so the upper one overlaps it
+    outlinedPath(() => { ctx.moveTo(-6, -105); ctx.quadraticCurveTo(14, -88, 33, -104); ctx.quadraticCurveTo(14, -100, -6, -105); }, '#e8731a', 3.5);
+    outlinedPath(() => {
+      ctx.moveTo(-9, -108);
+      ctx.bezierCurveTo(2, -122, 26, -122, 40, -111);
+      ctx.quadraticCurveTo(44, -105, 36, -104);
+      ctx.quadraticCurveTo(14, -95, -9, -108);
+    }, '#ff9f1c', 3.5);
+    curve(-12, -111, -10, -108, -7, -105, 3);
+    curve(20, -113, 23, -115, 26, -113, 2.5); // nostril
+  }
+
+  // Three-toed duck foot.
+  function webFoot(x, y) {
+    outlinedPath(() => {
+      ctx.moveTo(x - 6, y - 4);
+      ctx.quadraticCurveTo(x + 8, y - 8, x + 22, y - 5);
+      ctx.quadraticCurveTo(x + 17, y - 1, x + 23, y + 2);
+      ctx.quadraticCurveTo(x + 17, y + 2, x + 18, y + 6);
+      ctx.quadraticCurveTo(x + 6, y + 3, x - 7, y + 5);
+      ctx.closePath();
+    }, '#f28c28', 3.5);
+  }
+
   // A hero with its feet at (0,0) in local space.
   function drawHero(p) {
     const moving = Math.abs(p.vx) > 0.1 && p.onGround;
@@ -413,8 +438,8 @@
       const hipX = front ? 8 : -8;
       const knee = [hipX + Math.sin(thigh) * 20, HIP + Math.cos(thigh) * 20];
       const foot = [knee[0] + Math.sin(shin) * 19, knee[1] + Math.cos(shin) * 19];
-      hose([[hipX, HIP], knee, foot], 5.5, INK);
-      shoe(foot[0], foot[1]);
+      hose([[hipX, HIP], knee, foot], 5.5, p.hero.leg || INK);
+      (p.hero.head === 'duck' ? webFoot : shoe)(foot[0], foot[1]);
     });
 
     ctx.translate(0, bob);
@@ -444,7 +469,7 @@
       ctx.lineTo(16, -52);
       ctx.bezierCurveTo(18, -58, 13, -68, 9, -80);
       ctx.closePath();
-    }, SKIN, 3.5);
+    }, p.hero.skin || SKIN, 3.5);
     outlinedPath(() => {
       ctx.moveTo(-16, -59);
       ctx.quadraticCurveTo(0, -54, 16, -59);
@@ -458,7 +483,7 @@
     circle(8, -50, 3, '#fff3d6', 2);
 
     // big head resting on the shoulders, tilting a little with each step
-    const chin = { cup: -92, mug: -84, teapot: -81 }[p.hero.head];
+    const chin = { duck: -88, mug: -84, teapot: -81 }[p.hero.head];
     ctx.save();
     ctx.translate(0, -75);
     ctx.rotate(moving ? s * 0.05 : Math.sin(frame * 0.04) * 0.025);
