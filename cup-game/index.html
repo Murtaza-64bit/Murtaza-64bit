@@ -39,13 +39,14 @@
     { name: 'برّاد', head: 'teapot', accent: '#2f9e5b', shorts: '#7b3fa0' },
   ];
 
-  const BALL_R = 22, BOSS_HP = 36;
+  const BALL_R = 22, BOSS_HP = 24;
   const WEAPONS = [{ name: 'رشاش', color: '#57c7ee' }, { name: 'منتشر', color: '#f0563a' }];
   let scene = 'select', choice = 0, frame = 0;
   let map, player, bullets, seeds, enemies, coins, boss, bossSpot, cam, safe, coinCount, hp, invuln;
-  let intro, time, parries, cards, charge, progress, hearts, fx, weapon, ghost, shake = 0, record = false;
+  let intro, time, parries, cards, charge, progress, hearts, fx, weapon, ghost, shake = 0, record = false, checkpoint = false;
 
-  function start() {
+  function start(atBoss = false) {
+    checkpoint = atBoss;
     map = Engine.createTileMap(LEVEL, TILE);
     const spawn = map.take('H')[0];
     const floor = spot => spot.y + TILE / 2;
@@ -61,6 +62,12 @@
     bullets = []; seeds = []; fx = []; weapon = 0; boss = null;
     coinCount = 0; hp = 3; invuln = 0; scene = 'play';
     intro = 110; time = 0; parries = 0; cards = 0; charge = 0; progress = 0;
+    if (atBoss) { // lost to the boss: try the fight again without replaying the level
+      player.x = bossSpot.x - 600; player.y = floor(bossSpot);
+      safe = { x: player.x, y: player.y };
+      cam.x = map.width - W;
+      enemies = enemies.filter(e => e.x < player.x - 500);
+    }
   }
 
   function hurt() {
@@ -96,7 +103,7 @@
     } else if (scene === 'play') {
       play();
     } else if (input.hit('Enter', 'NumpadEnter')) {
-      start(); // try again with the same hero
+      start(scene === 'over' && !!boss); // try again with the same hero
     } else if (input.hit('Escape', 'Backspace')) {
       scene = 'select';
     }
@@ -247,7 +254,7 @@
     const phase = b.hp > BOSS_HP * 2 / 3 ? 1 : b.hp > BOSS_HP / 3 ? 2 : 3;
     const next = mode => { b.mode = mode; b.t = 0; };
     if (b.mode === 'idle') {
-      if (b.t >= (phase === 3 ? 34 : 55)) {
+      if (b.t >= (phase === 3 ? 55 : 80)) {
         const list = phase === 1 ? ['seeds', 'lunge'] : ['seeds', 'lunge', 'thorns'];
         b.attack = list[b.turn++ % list.length];
         if (b.attack === 'lunge') b.aim = { x: Math.max(bossSpot.x - 340, Math.min(p.x, bossSpot.x)), y: bossSpot.y - 40 };
@@ -255,17 +262,17 @@
         next('tell');
       }
     } else if (b.mode === 'tell') {
-      if (b.t >= (phase === 3 ? 32 : 45)) next('act');
+      if (b.t >= (phase === 3 ? 48 : 62)) next('act');
     } else if (b.attack === 'seeds') {
-      if (b.t % 22 === 1) {
+      if (b.t % 30 === 1) {
         const a = Math.atan2(p.y - 50 - b.y, p.x - b.x);
         b.shots = (b.shots || 0) + 1;
         (phase === 3 ? [-0.3, 0, 0.3] : [0]).forEach(spread => seeds.push({
-          x: b.x - 20, y: b.y + 10, vx: Math.cos(a + spread) * 4.5, vy: Math.sin(a + spread) * 4.5,
-          life: 200, pink: b.shots % 3 === 0 && spread === 0,
+          x: b.x - 20, y: b.y + 10, vx: Math.cos(a + spread) * 3.4, vy: Math.sin(a + spread) * 3.4,
+          life: 260, pink: b.shots % 2 === 0 && spread === 0,
         }));
       }
-      if (b.t >= 46) next('idle');
+      if (b.t >= 32) next('idle'); // two volleys
     } else if (b.attack === 'lunge') {
       // out fast, hang for a moment (free hits), then drift home
       const k = b.t < 18 ? b.t / 18 : b.t < 40 ? 1 : Math.max(0, 1 - (b.t - 40) / 30);
@@ -299,7 +306,7 @@
   }
   function saveBest() {
     const old = bestTime();
-    record = !old || time < old;
+    record = !checkpoint && (!old || time < old); // only full runs count
     if (record) try { localStorage.setItem('cupBest', String(time)); } catch (e) { /* private mode */ }
   }
   const clock = frames => Math.floor(frames / 3600) + ':' + String(Math.floor(frames / 60) % 60).padStart(2, '0');
@@ -902,10 +909,10 @@
       label('الصدّات: ' + parries, 90, 50, 22);
       label('العملات: ' + coinCount, 90, 86, 22);
       title(grade, -120, 55, 110, '#e8572f');
-      label(record ? 'رقم قياسي جديد!' : 'أفضل وقت: ' + clock(bestTime()), 0, -46, 20);
+      label(record ? 'رقم قياسي جديد!' : bestTime() ? 'أفضل وقت: ' + clock(bestTime()) : '', 0, -46, 20);
     } else {
       title('خسرت!', 0, -82, 68, '#e8572f');
-      label('كنت قريباً.. حاول مرة أخرى', 0, -30, 24);
+      label(boss ? 'ستعود مباشرة إلى الزعيم' : 'كنت قريباً.. حاول مرة أخرى', 0, -30, 24);
       // how far through the level you got
       outlinedPath(() => ctx.rect(-180, 32, 360, 8), '#cbbd9a', 3);
       outlinedPath(() => ctx.arc(180 - progress * 360, 36, 15, 0, Math.PI * 2), player.hero.accent, 4);
