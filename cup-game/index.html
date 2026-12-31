@@ -33,7 +33,7 @@
   const CUP = '#fbfbf7';
 
   // ---------- the cast ----------
-  const HERO = { accent: '#2a6fdb', shorts: '#2a6fdb' };
+  const HERO = { accent: '#d62828', shorts: '#d62828' };
 
   const BALL_R = 22, BOSS_HP = 450, PHASES = 3;
   // The most health the boss can lose per frame: with this, the fight lasts two minutes at the very least.
@@ -471,22 +471,18 @@
     curve(-24, -128, -50, -124, -45, -108, 13); curve(-45, -108, -40, -92, -20, -97, 13);
     curve(-24, -128, -50, -124, -45, -108, 6, CUP); curve(-45, -108, -40, -92, -20, -97, 6, CUP);
     const body = () => {
-      ctx.moveTo(-30, -137);
-      ctx.bezierCurveTo(-34, -96, -24, -83, 0, -83);
-      ctx.bezierCurveTo(24, -83, 34, -96, 30, -137);
+      ctx.moveTo(-32, -137);
+      ctx.bezierCurveTo(-37, -105, -27, -83, 0, -83);
+      ctx.bezierCurveTo(27, -83, 37, -105, 32, -137);
       ctx.closePath();
     };
     outlinedPath(body, CUP, 4.5);
-    ctx.save(); ctx.beginPath(); body(); ctx.clip();
-    curve(-35, -131, 0, -119, 35, -131, 7, hero.accent);
-    curve(-27, -122, -28, -96, -10, -87, 7, 'rgba(150,120,90,.25)');
-    ctx.restore();
-    ctx.beginPath(); body(); ctx.strokeStyle = INK; ctx.lineWidth = 4.5; ctx.stroke();
-    curve(25, -117, 26, -108, 22, -101, 3.5, '#fff');
+    curve(-25, -120, -27, -96, -8, -88, 6, 'rgba(150,120,90,.25)');
+    curve(27, -119, 28, -110, 24, -103, 3.5, '#fff');
 
     // open top, drink, and a bent striped straw
-    oval(0, -137, 30, 9.5, CUP, 4.5);
-    oval(0, -136.5, 23, 6, '#6f4326', 2);
+    oval(0, -137, 32, 10, CUP, 4.5);
+    oval(0, -136.5, 25, 6.5, '#e9dcc3', 2);
     const straw = [[6, -137], [13, -161], [28, -168]];
     hose(straw, 6, '#fffdf4');
     ctx.save(); ctx.setLineDash([5, 6]); ctx.lineCap = 'butt';
@@ -576,7 +572,7 @@
       ctx.lineTo(16, -52);
       ctx.bezierCurveTo(18, -58, 13, -68, 9, -80);
       ctx.closePath();
-    }, SKIN, 3.5);
+    }, INK, 3.5); // black shirt, like the old cartoons
     outlinedPath(() => {
       ctx.moveTo(-16, -59);
       ctx.quadraticCurveTo(0, -54, 16, -59);
