@@ -1,0 +1,102 @@
+// Small 2D platformer engine: fixed-step loop, keyboard input, tile map physics and camera.
+// It knows nothing about the game's art, so it can be reused for other levels or games.
+(root => {
+  const STEP = 1000 / 60; // the game logic always runs at 60 updates a second
+
+  function createInput() {
+    const keys = {}, pressed = {};
+    // Physical key codes, so controls also work with an Arabic keyboard layout.
+    addEventListener('keydown', e => {
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
+      if (!keys[e.code]) pressed[e.code] = true;
+      keys[e.code] = true;
+    });
+    addEventListener('keyup', e => { keys[e.code] = false; });
+    addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+    return {
+      down: (...codes) => codes.some(c => keys[c]),
+      hit: (...codes) => codes.some(c => pressed[c]),
+      endStep: () => { for (const k in pressed) delete pressed[k]; },
+    };
+  }
+
+  function createLoop(update, render) {
+    let last = null, pending = 0;
+    function frame(now) {
+      pending += last === null ? STEP : Math.min(now - last, 250); // no spiral after a hidden tab
+      last = now;
+      while (pending >= STEP) { update(); pending -= STEP; }
+      render();
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // Map legend: '#' ground, '?' block (both solid), '=' platform you can jump up through.
+  // Any other letter marks where something starts and is otherwise empty space.
+  function createTileMap(rows, size) {
+    const cols = Math.max(...rows.map(r => r.length));
+    const grid = rows.map(r => r.padEnd(cols, '.').split(''));
+    const map = {
+      size, cols, rows: grid.length, width: cols * size, height: grid.length * size,
+      at: (c, r) => (grid[r] && grid[r][c]) || '.',
+      solid: (c, r) => '#?'.includes(map.at(c, r)),
+      solidAt: (x, y) => map.solid(Math.floor(x / size), Math.floor(y / size)),
+      // Remove every marker of one kind from the grid and return their tile centres.
+      take(letter) {
+        const found = [];
+        grid.forEach((row, r) => row.forEach((ch, c) => {
+          if (ch !== letter) return;
+          found.push({ x: (c + 0.5) * size, y: (r + 0.5) * size });
+          row[c] = '.';
+        }));
+        return found;
+      },
+    };
+    return map;
+  }
+
+  // Move a body {x: centre, y: feet, w, h, vx, vy} through the map.
+  // Speeds must stay below one tile per step.
+  function moveBody(body, map) {
+    const s = map.size, half = body.w / 2;
+    body.hitWall = false;
+    body.x += body.vx;
+    if (body.x < half) { body.x = half; body.hitWall = true; }
+    if (body.x > map.width - half) { body.x = map.width - half; body.hitWall = true; }
+    if (body.vx !== 0) {
+      const col = Math.floor((body.x + Math.sign(body.vx) * half) / s);
+      for (let r = Math.floor((body.y - body.h) / s); r <= Math.floor((body.y - 1) / s); r++) {
+        if (!map.solid(col, r)) continue;
+        body.x = body.vx > 0 ? col * s - half - 0.01 : (col + 1) * s + half + 0.01;
+        body.hitWall = true;
+        break;
+      }
+    }
+
+    const prevY = body.y;
+    body.y += body.vy;
+    body.onGround = false;
+    const first = Math.floor((body.x - half) / s), end = Math.floor((body.x + half - 0.01) / s);
+    for (let c = first; c <= end; c++) {
+      if (body.vy >= 0) {
+        const r = Math.floor(body.y / s), top = r * s;
+        if (map.solid(c, r) || (map.at(c, r) === '=' && prevY <= top)) {
+          body.y = top; body.vy = 0; body.onGround = true;
+        }
+      } else {
+        const r = Math.floor((body.y - body.h) / s);
+        if (map.solid(c, r)) { body.y = (r + 1) * s + body.h; body.vy = 0; }
+      }
+    }
+    return body;
+  }
+
+  // Keeps the target a bit left of centre and never scrolls past the map edges.
+  function followCamera(cam, target, viewWidth, mapWidth) {
+    const goal = Math.max(0, Math.min(mapWidth - viewWidth, target.x - viewWidth * 0.4));
+    cam.x += (goal - cam.x) * 0.15;
+  }
+
+  root.Engine = { STEP, createInput, createLoop, createTileMap, moveBody, followCamera };
+})(typeof window !== 'undefined' ? window : globalThis);
