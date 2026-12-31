@@ -449,7 +449,8 @@
       ctx.bezierCurveTo(x + 22, y - 10, x + 26, y + 5, x + 15, y + 5);
       ctx.closePath();
     }, '#8a4b2a', 3.5);
-    curve(x + 10, y - 5, x + 18, y - 5, x + 19, y, 2.5, '#f6d3a8');
+    curve(x + 9, y - 5, x + 18, y - 5, x + 19, y, 3.5, '#f6d3a8');
+    curve(x - 7, y - 4, x - 4, y - 8, x + 1, y - 8, 2.5, '#c98a5e');
     curve(x - 8, y + 2, x + 4, y + 5, x + 17, y + 2, 2, '#4d2715');
   }
 
@@ -465,32 +466,64 @@
     ctx.fill();
   }
 
-  // The head is drawn around (0, -110).
+  // The head is drawn around (0, -110): a glossy, round-bellied mug.
   function drawHead(hero) {
-    curve(-24, -126, -52, -112, -24, -94, 13);
-    curve(-24, -126, -52, -112, -24, -94, 7, hero.accent);
-    outlinedPath(() => ctx.roundRect(-27, -144, 54, 60, [6, 6, 16, 16]), CUP, 4);
-    ctx.fillStyle = hero.accent;
-    ctx.fillRect(-25, -138, 50, 9); ctx.fillRect(-25, -93, 50, 4);
-    oval(0, -144, 27, 8, CUP, 4);
-    oval(0, -143, 20, 4.5, '#6f4326', 2);
-    curve(-20, -126, -22, -100, -17, -92, 7, 'rgba(120,100,80,.25)');
-    curve(20, -124, 21, -114, 20, -106, 4, '#fff');
-    // steam
-    const w = Math.sin(frame * 0.1) * 4;
-    curve(-5, -154, -13 + w, -165, -4, -176, 3, 'rgba(20,17,15,.45)');
-    curve(9, -154, 17 - w, -163, 9, -172, 3, 'rgba(20,17,15,.45)');
-    // face
-    pieEye(-8, -119, 9, 12.5);
-    pieEye(12, -119, 9, 12.5);
-    curve(-18, -134, -10, -140, -2, -135, 3.5);
-    curve(6, -135, 14, -140, 22, -134, 3.5);
-    oval(-19, -105, 5, 3, 'rgba(240,110,110,.55)', 0.5);
-    oval(23, -100, 4.5, 3, 'rgba(240,110,110,.55)', 0.5);
-    curve(-14, -103, -1, -91, 14, -101, 3.5);
-    curve(-16, -105, -14, -103, -13, -100, 2.5);
-    oval(19, -108, 8, 6, '#e0442f', 3);
-    oval(22, -110.5, 2.4, 1.6, '#ffd9cf', 0.3, -0.5);
+    // thick rounded handle
+    const handle = () => { ctx.moveTo(-26, -132); ctx.bezierCurveTo(-60, -138, -60, -90, -24, -96); };
+    [[17, INK], [10, hero.accent]].forEach(([w, col]) => {
+      ctx.beginPath(); handle(); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.stroke();
+    });
+    curve(-42, -130, -52, -122, -49, -110, 2.5, '#bcd4ff');
+
+    const body = () => {
+      ctx.moveTo(-31, -144);
+      ctx.bezierCurveTo(-35, -122, -34, -100, -27, -90);
+      ctx.quadraticCurveTo(-20, -82, 0, -82);
+      ctx.quadraticCurveTo(20, -82, 27, -90);
+      ctx.bezierCurveTo(34, -100, 35, -122, 31, -144);
+      ctx.closePath();
+    };
+    const china = ctx.createLinearGradient(-34, 0, 34, 0);
+    china.addColorStop(0, '#e6dccb'); china.addColorStop(0.45, '#ffffff'); china.addColorStop(1, '#f3ecdc');
+    outlinedPath(body, china, 4.5);
+    // blue bands that follow the curve of the mug
+    ctx.save();
+    ctx.beginPath(); body(); ctx.clip();
+    curve(-36, -140, 0, -133, 36, -140, 7, hero.accent);
+    curve(-36, -93, 0, -81, 36, -93, 7, hero.accent);
+    curve(-27, -130, -29, -108, -21, -92, 9, 'rgba(90,70,60,.16)');
+    ctx.restore();
+    ctx.beginPath(); body(); ctx.strokeStyle = INK; ctx.lineWidth = 4.5; ctx.stroke();
+
+    // rim and coffee with a swirl of cream
+    oval(0, -144, 31, 9.5, '#fffdf6', 4.5);
+    oval(0, -143.5, 24, 5.8, '#6f4326', 2.5);
+    curve(-13, -143, -3, -147, 6, -143, 2.5, '#d9a066'); curve(6, -143, 12, -140, 16, -143, 2, '#d9a066');
+    curve(24, -125, 27, -112, 23, -101, 4.5, '#fff');
+    circle(21.5, -94, 1.8, '#fff', 0.1);
+
+    // two soft curls of steam
+    const w = Math.sin(frame * 0.1) * 3;
+    ctx.lineCap = 'round';
+    [[-9, -156, 4, -182], [10, -156, 0.8, -173]].forEach(([x, y, k, top]) => {
+      ctx.beginPath(); ctx.moveTo(x, y);
+      ctx.bezierCurveTo(x - 10 + w, y - 8, x + 10 - w, top + 8, x + w, top);
+      ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 7; ctx.stroke();
+      ctx.strokeStyle = 'rgba(20,17,15,.35)'; ctx.lineWidth = 2; ctx.stroke();
+    });
+
+    // face: tall eyes, a button nose and a closed, happy smile
+    pieEye(-9, -114, 10, 14);
+    pieEye(13, -114, 10, 14);
+    curve(-21, -129, -12, -137, -2, -130, 4);
+    curve(6, -130, 16, -137, 25, -128, 4);
+    oval(-21, -101, 6, 3.6, 'rgba(240,100,100,.6)', 0.3);
+    oval(23, -97, 5, 3.4, 'rgba(240,100,100,.6)', 0.3);
+    curve(-16, -101, 0, -84, 17, -99, 4);
+    curve(-19, -103, -16, -101, -14, -97, 3);
+    curve(15, -95, 18, -98, 20, -102, 3);
+    oval(21, -106, 8.5, 6.5, '#e0442f', 3);
+    oval(24, -109, 2.6, 1.8, '#ffe4dc', 0.2, -0.5);
   }
 
   // A hero with its feet at (0,0) in local space.
@@ -538,6 +571,7 @@
       if (front && shooting) {
         const c = Math.cos(p.aim || 0), n = Math.sin(p.aim || 0);
         elbow = [sx + c * 18, SHOULDER + n * 18 + 2]; hand = [sx + c * 34, SHOULDER + n * 34];
+        if (n < -0.9) { elbow = [sx + 34, SHOULDER - 6]; hand = [sx + 36, SHOULDER - 30]; }
       } else {
         const side = front ? 1 : -1;
         let a = side * 0.75 - s * side * 0.6;
@@ -572,6 +606,8 @@
       ctx.quadraticCurveTo(-8, -33, -16, -36);
       ctx.bezierCurveTo(-23, -40, -23, -50, -16, -59);
     }, p.hero.shorts, 3.5);
+    curve(-17, -44, -15, -38, -8, -37, 4, 'rgba(0,0,0,.22)'); curve(6, -40, 12, -35, 17, -40, 4, 'rgba(0,0,0,.22)');
+    curve(-13, -56, 0, -52, 13, -56, 2.5, 'rgba(255,255,255,.55)');
     circle(-6, -50, 3, '#fff3d6', 2);
     circle(8, -50, 3, '#fff3d6', 2);
 
