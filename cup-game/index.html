@@ -12,7 +12,7 @@
 </head>
 <body>
 <canvas id="c" width="960" height="540"></canvas>
-<div class="hint">← → أو A D للحركة · مسافة / W للقفز · X إطلاق · Z إبرة · Shift اندفاع · C طلقة خاصة · H علاج · اقفز على الحائط · M صوت</div>
+<div class="hint">← → أو A D للحركة · مسافة للقفز · X إطلاق · ↑ ↓ للتصويب · Q تبديل السلاح · Shift اندفاع · C طلقة خاصة · H علاج · اقفز على الحائط · M صوت</div>
 <script src="engine.js"></script>
 <script src="map.js"></script>
 <script src="audio.js"></script>
@@ -39,16 +39,17 @@
     { name: 'برّاد', head: 'teapot', accent: '#2f9e5b', shorts: '#7b3fa0' },
   ];
 
-  const BALL_R = 22, BOSS_HP = 25;
+  const BALL_R = 22, BOSS_HP = 36;
+  const WEAPONS = [{ name: 'رشاش', color: '#57c7ee' }, { name: 'منتشر', color: '#f0563a' }];
   let scene = 'select', choice = 0, frame = 0;
   let map, player, bullets, seeds, enemies, coins, boss, bossSpot, cam, safe, coinCount, hp, invuln;
-  let intro, time, parries, cards, charge, progress, hearts;
+  let intro, time, parries, cards, charge, progress, hearts, fx, weapon;
 
   function start() {
     map = Engine.createTileMap(LEVEL, TILE);
     const spawn = map.take('H')[0];
     const floor = spot => spot.y + TILE / 2;
-    player = { hero: HEROES[choice], x: spawn.x, y: floor(spawn), w: 34, h: 92, vx: 0, vy: 0, onGround: true, face: 1, t: 0, shootCd: 0, shootAnim: 0, dash: 0, dashCd: 0, needle: 0, needleCd: 0, aim: 'side', heal: 0, lock: 0, wall: 0 };
+    player = { hero: HEROES[choice], x: spawn.x, y: floor(spawn), w: 34, h: 92, vx: 0, vy: 0, onGround: true, face: 1, t: 0, shootCd: 0, shootAnim: 0, dash: 0, dashCd: 0, aim: 0, heal: 0, lock: 0, wall: 0 };
     enemies = map.take('B').map((spot, i) => (
       { pink: i % 2 === 1, x: spot.x, y: floor(spot), w: BALL_R * 2, h: BALL_R * 2, vx: 0, vy: 0, dir: -1, angle: 0, awake: false, alive: true }
     ));
@@ -57,7 +58,7 @@
     bossSpot = map.take('F')[0];
     safe = { x: player.x, y: player.y };
     cam = { x: 0, y: map.height - H };
-    bullets = []; seeds = []; boss = null;
+    bullets = []; seeds = []; fx = []; weapon = 0; boss = null;
     coinCount = 0; hp = 3; invuln = 0; scene = 'play';
     intro = 110; time = 0; parries = 0; cards = 0; charge = 0; progress = 0;
   }
@@ -96,7 +97,7 @@
     if (intro > 0) { intro--; Engine.followCamera(cam, p, W, H, map); return; }
     time++;
     const move = (input.down('ArrowRight', 'KeyD') ? 1 : 0) - (input.down('ArrowLeft', 'KeyA') ? 1 : 0);
-    const jumped = input.hit('Space', 'KeyW', 'ArrowUp');
+    const jumped = input.hit('Space'); // up is for aiming
     p.dashCd = Math.max(0, p.dashCd - 1);
     if (input.hit('ShiftLeft', 'ShiftRight', 'KeyK') && p.dashCd === 0) { p.dash = 11; p.dashCd = 42; Sound.play('dash'); }
     if (p.dash > 0) {
@@ -108,7 +109,6 @@
       if (event) Sound.play('jump');
     }
     Engine.followCamera(cam, p, W, H, map);
-    needle(p);
     heal(p);
 
     // remember the last solid footing; falling in a pit returns there
@@ -121,19 +121,13 @@
     p.t += Math.abs(p.vx) > 0.1 && p.onGround ? 0.22 : 0.05;
     p.shootCd = Math.max(0, p.shootCd - 1);
     p.shootAnim = Math.max(0, p.shootAnim - 1);
-    if (input.down('KeyX', 'KeyJ') && p.shootCd === 0 && !p.wall) {
-      bullets.push({ x: p.x + p.face * 46, y: p.y - 66, vx: p.face * 11, life: 60 });
-      p.shootCd = 13;
-      p.shootAnim = 12;
-      Sound.play('shoot');
-    }
-    if (input.hit('KeyC', 'KeyV') && cards > 0) {
-      cards--;
-      bullets.push({ x: p.x + p.face * 56, y: p.y - 66, vx: p.face * 13, life: 70, big: true });
-      p.shootAnim = 20;
-      Sound.play('ex');
-    }
-    bullets.forEach(b => { b.x += b.vx; b.life--; if (map.solidAt(b.x, b.y)) b.life = 0; });
+    shooting(p, move);
+    bullets.forEach(b => {
+      b.x += b.vx; b.y += b.vy; b.life--;
+      if (!b.big && map.solidAt(b.x, b.y)) { b.life = 0; spark(b.x, b.y, b.color); }
+    });
+    fx.forEach(f => f.t++);
+    fx = fx.filter(f => f.t < 12);
 
     const hitsPlayer = (x, y, r) => Math.hypot(p.x - x, (p.y - 70) - y) < r + 20 || Math.hypot(p.x - x, (p.y - 30) - y) < r + 16;
 
@@ -164,6 +158,7 @@
         // shots fly at chest height, so allow for a ball lower than that
         if (b.life > 0 && Math.abs(b.x - en.x) < BALL_R + 6 && b.y > cy - BALL_R - 30 && b.y < en.y) {
           en.alive = false;
+          spark(en.x, cy, b.color);
           if (!b.big) { b.life = 0; addCharge(); } // the special shot flies on through
           Sound.play('pop');
           break;
@@ -190,7 +185,7 @@
         for (const b of bullets) {
           const head = Math.hypot(b.x - boss.x, b.y - boss.y) < 62;
           const stem = b.y > boss.y && Math.abs(b.x - boss.x) < 16;
-          if (b.life > 0 && (head || stem)) { b.life = 0; boss.hp -= b.big ? 5 : 1; boss.flash = 6; if (!b.big) addCharge(); }
+          if (b.life > 0 && (head || stem)) { b.life = 0; spark(b.x, b.y, b.color); boss.hp -= b.big ? 5 : 1; boss.flash = 6; if (!b.big) addCharge(); }
         }
         if (hitsPlayer(boss.x, boss.y, 55)) hurt();
         if (boss.hp <= 0) { boss.hp = 0; scene = 'won'; Sound.play('win'); }
@@ -208,27 +203,39 @@
     progress = Math.max(progress, Math.min(1, p.x / bossSpot.x));
   }
 
-  // Melee with a big sewing needle: forward, up, or down while airborne to bounce.
-  function needle(p) {
-    p.needleCd = Math.max(0, p.needleCd - 1);
-    p.needle = Math.max(0, p.needle - 1);
-    if (!input.hit('KeyZ') || p.needleCd > 0) return;
-    p.needle = 11; p.needleCd = 22;
-    p.aim = input.down('ArrowUp', 'KeyW') ? 'up' : input.down('ArrowDown', 'KeyS') && !p.onGround ? 'down' : 'side';
-    Sound.play('dash');
-    const reach = p.aim === 'up' ? { x: p.x, y: p.y - 150 } : p.aim === 'down' ? { x: p.x, y: p.y + 30 } : { x: p.x + p.face * 70, y: p.y - 50 };
-    const touches = (x, y, r) => Math.hypot(x - reach.x, y - reach.y) < r + 45;
-    let struck = false;
-    enemies.forEach(en => {
-      if (!en.alive || !touches(en.x, en.y - BALL_R, BALL_R)) return;
-      en.alive = false; struck = true; addCharge(); Sound.play('pop');
-    });
-    seeds.forEach(d => { if (touches(d.x, d.y, 10)) { d.life = 0; struck = true; } });
-    if (boss && boss.y <= boss.rest && boss.hp > 0 && (touches(boss.x, boss.y, 50) || touches(boss.x, boss.y + 90, 16))) {
-      boss.hp -= 2; boss.flash = 6; struck = true; addCharge(); Sound.play('pop');
-      if (boss.hp <= 0) { boss.hp = 0; scene = 'won'; Sound.play('win'); }
+  function spark(x, y, color) { fx.push({ x, y, color, t: 0 }); }
+
+  // Finger gun: aims in eight directions, two shot types, each with its own super shot.
+  function shooting(p, move) {
+    if (input.hit('KeyQ')) { weapon = 1 - weapon; Sound.play('coin'); }
+    const up = input.down('ArrowUp', 'KeyW'), down = input.down('ArrowDown', 'KeyS') && !p.onGround;
+    const side = move !== 0;
+    // angle measured from "forward"; negative is up
+    p.aim = up ? (side ? -Math.PI / 4 : -Math.PI / 2) : down ? (side ? Math.PI / 4 : Math.PI / 2) : 0;
+
+    const color = WEAPONS[weapon].color;
+    const fire = (angle, speed, extra) => {
+      const dx = Math.cos(angle) * p.face, dy = Math.sin(angle);
+      const x = p.x + p.face * 10 + dx * 48, y = p.y - 68 + dy * 48;
+      bullets.push({ x, y, vx: dx * speed, vy: dy * speed, color, ...extra });
+    };
+    const muzzle = () => spark(p.x + p.face * 10 + Math.cos(p.aim) * p.face * 48, p.y - 68 + Math.sin(p.aim) * 48, color);
+
+    if (input.down('KeyX', 'KeyJ', 'KeyZ') && p.shootCd === 0 && !p.wall) {
+      if (weapon === 0) { fire(p.aim, 12, { life: 55 }); p.shootCd = 9; }
+      else { [-0.26, 0, 0.26].forEach(a => fire(p.aim + a, 10, { life: 20 })); p.shootCd = 17; } // strong but short
+      p.shootAnim = 12;
+      muzzle();
+      Sound.play('shoot');
     }
-    if (struck && p.aim === 'down') p.vy = -11; // pogo bounce
+    if (input.hit('KeyC', 'KeyV') && cards > 0) {
+      cards--;
+      if (weapon === 0) fire(p.aim, 13, { life: 70, big: true });
+      else for (let i = 0; i < 8; i++) fire(i * Math.PI / 4, 9, { life: 34, big: true });
+      p.shootAnim = 20;
+      muzzle();
+      Sound.play('ex');
+    }
   }
 
   // Hold H on the ground to turn two super cards into one heart.
@@ -278,10 +285,11 @@
   }
 
   // Puffy white cartoon glove: flared cuff, round palm, thumb and finger creases.
-  function glove(x, y, angle = 0) {
+  function glove(x, y, angle = 0, pointing = false) {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angle);
+    if (pointing) outlinedPath(() => ctx.roundRect(6, -9, 19, 8, 4), GLOVE, 2.5);
     outlinedPath(() => { ctx.moveTo(-6, -5); ctx.lineTo(-13, -8); ctx.quadraticCurveTo(-16, 0, -13, 8); ctx.lineTo(-6, 5); ctx.closePath(); }, GLOVE, 2.5);
     outlinedPath(() => {
       ctx.moveTo(-7, -7);
@@ -403,7 +411,8 @@
       const sx = front ? 10 : -10;
       let elbow, hand;
       if (front && shooting) {
-        elbow = [sx + 17, SHOULDER + 3]; hand = [sx + 33, SHOULDER + 1];
+        const c = Math.cos(p.aim || 0), n = Math.sin(p.aim || 0);
+        elbow = [sx + c * 18, SHOULDER + n * 18 + 2]; hand = [sx + c * 34, SHOULDER + n * 34];
       } else {
         const side = front ? 1 : -1;
         const a = !p.onGround ? side * 2.2 : side * 0.75 - s * side * 0.6;
@@ -411,7 +420,8 @@
         hand = [elbow[0] + Math.sin(a * 0.8) * 14, elbow[1] + Math.cos(a * 0.8) * 14];
       }
       hose([[sx, SHOULDER], elbow, hand], 4.5, INK);
-      glove(hand[0], hand[1], Math.atan2(hand[1] - elbow[1], hand[0] - elbow[0]) * (shooting && front ? 0 : 0.55));
+      if (front && shooting) glove(hand[0], hand[1], p.aim || 0, true);
+      else glove(hand[0], hand[1], Math.atan2(hand[1] - elbow[1], hand[0] - elbow[0]) * 0.55);
     };
 
     arm(false);
@@ -505,10 +515,29 @@
   function drawBullet(b) {
     ctx.save();
     ctx.translate(b.x, b.y);
-    if (b.big) ctx.scale(2.6, 2.2);
-    outlinedPath(() => ctx.arc(0, 0, 7, 0, Math.PI * 2), '#fff3a0', 3);
-    ctx.fillStyle = '#ffb703';
-    ctx.beginPath(); ctx.arc(0, 0, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.rotate(Math.atan2(b.vy, b.vx));
+    if (b.big) ctx.scale(2.4, 2.4);
+    // tail, then a glowing bean with a white core
+    oval(-10, 0, 7, 3.5, b.color, 2);
+    oval(2, 0, 11, 7, b.color, 3);
+    oval(4, -1, 5, 3, '#fffdf4', 0.5);
+    ctx.restore();
+  }
+
+  // the little star burst where a shot leaves the finger or lands
+  function drawSpark(f) {
+    const k = f.t / 12;
+    ctx.save();
+    ctx.translate(f.x, f.y);
+    ctx.rotate(f.x);
+    outlinedPath(() => {
+      for (let i = 0; i < 14; i++) {
+        const r = i % 2 ? 6 + k * 6 : 14 + k * 14;
+        const a = i * Math.PI / 7;
+        ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      ctx.closePath();
+    }, k < 0.4 ? '#fffdf4' : f.color, 3 * (1 - k) + 0.5);
     ctx.restore();
   }
 
@@ -607,6 +636,9 @@
     const low = hp === 1 && Math.floor(frame / 12) % 2;
     outlinedPath(() => ctx.roundRect(18, H - 52, 86, 34, 8), low ? '#fff3d6' : hp === 1 ? '#e8572f' : '#f2c14e', 4);
     label('HP. ' + Math.max(0, hp), 61, H - 27, 22);
+    outlinedPath(() => ctx.roundRect(18, H - 90, 110, 30, 8), '#fff3d6', 3);
+    circle(34, H - 75, 9, WEAPONS[weapon].color);
+    label(WEAPONS[weapon].name, 84, H - 68, 18);
     for (let i = 0; i < 5; i++) {
       const x = 118 + i * 26, full = i < cards;
       outlinedPath(() => ctx.roundRect(x, H - (full ? 60 : 52), 21, 32, 4), full ? '#f56cb4' : '#cbbd9a', 3);
@@ -659,6 +691,7 @@
     }
     if (!(invuln > 0 && Math.floor(frame / 4) % 2 === 0)) drawHero(player);
     drawMoves(player);
+    fx.forEach(drawSpark);
     ctx.restore();
     drawHUD();
     drawMinimap();
@@ -681,7 +714,7 @@
     ctx.restore();
   }
 
-  // needle swipe, wall dust and healing glow, in world space
+  // wall dust and healing glow, in world space
   function drawMoves(p) {
     if (p.wall) {
       for (let i = 0; i < 3; i++) {
@@ -695,24 +728,6 @@
         circle(p.x + Math.cos(a) * (r + 20), p.y - 60 + Math.sin(a) * (r + 20), 6, '#f56cb4', 2.5);
       }
     }
-    if (!p.needle) return;
-    const t = 1 - p.needle / 11;
-    ctx.save();
-    ctx.translate(p.x, p.y - 62);
-    if (p.aim === 'up') ctx.rotate(-Math.PI / 2);
-    else if (p.aim === 'down') ctx.rotate(Math.PI / 2);
-    else ctx.scale(p.face, 1);
-    // white crescent smear, like a drawn swipe
-    outlinedPath(() => {
-      ctx.arc(20, 0, 80, -1, -1 + t * 2);
-      ctx.arc(8, 0, 66, -1 + t * 2, -1, true);
-      ctx.closePath();
-    }, '#fffdf4', 3);
-    ctx.rotate(-1 + t * 2);
-    curve(16, 2, -6, 30, 10, 36, 3, '#d62828'); // thread
-    outlinedPath(() => { ctx.moveTo(10, -5); ctx.quadraticCurveTo(60, -8, 108, 0); ctx.quadraticCurveTo(60, 8, 10, 5); ctx.quadraticCurveTo(2, 0, 10, -5); }, '#cfd8dc', 3);
-    oval(20, 0, 6, 2, INK, 0.5);
-    ctx.restore();
   }
 
   // Lettering with a thick ink edge, like a title card.
