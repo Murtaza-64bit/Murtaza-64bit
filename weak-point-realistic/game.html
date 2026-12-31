@@ -757,7 +757,7 @@ function roadChain(S){const ci=S.findIndex(q=>q[0]==='c'),A=S.slice(0,ci),B=S.sl
  const harder=q=>{if(q[0]!=='g'&&q[0]!=='t')return q;const k=q[0]==='g'?2:3,c=q.slice();c[k]=(q[k]||[]).map(([x,t])=>[x,HARD[t]||t]);return c};
  const main=[['g',1400,[[360,'mini'],[760,'knight'],[1120,'mini']]]];
  const climb=[['g',420],['p',720,[[180,50,150],[500,120,150]]],['u',110],['g',640,[[340,'moth']]],['p',660,[[170,40,140,80],[480,100,140]]],['u',110],['g',760,[[300,'mini'],[560,'imp']]],['p',340],['u',-110],['g',520,[[300,'blob']]],['u',-110],['g',500]];
- return[...A,...main,['c'],...B,...climb,['c'],...A.map(harder),...main,...B.map(harder),['c'],['g',1600,[[900,'elite']]],['c'],['e']]}
+ return[...A,...main,['c'],...B,...climb,['c'],...A.map(harder),...main,...B.map(harder),['c'],...climb,...B,...main,['c'],...A,...climb,...B.map(harder),['c'],...A.map(harder),...climb,...main,['c'],['g',1600,[[900,'elite']]],['c'],['e']]}
 function lvBuild(id){const R0=ROAD[id],v={id,w:0,elite:null,gr:[],trap:[],foe:[],mark:[],hearts:[],npc:null,low:560,top:560};let x=0,y=560;const P=[];
  const foe=(t,px,py,a,b,big)=>{const D=FOE[t],hp=Math.round(D.hp*(big?3.5:1)*(G.easy?.7:1));v.foe.push({t,D,big,x:px,y:py,hx:px,a:a+30,b:b-30,f:-1,hp,max:hp,h:D.h*(big?1.75:1),st:'walk',tm:rnd(.2,1),n:0,step:rnd(0,90),oy:0,rot:0,fl:0})};
  const traps=L=>{for(const [k,dx,w]of L||[]){v.trap.push(k==='pend'?{k,x:x+dx,y:y-430,L:330,r:46,p:dx}:{k,x:x+dx,y,w:w||90,p:dx*.01})}};
