@@ -1,7 +1,25 @@
 // The swordsman: black scarf, black clothes, a long sword. Front is +z. Its arm, legs and scarf move in 'animate'.
 import * as THREE from "three";
 
-const cloth = new THREE.MeshStandardMaterial({ color: "#16131d", roughness: 0.85 });
+// Black cloth with a woven grain, so that it does not look like plastic.
+const clothTexture = (() => {
+  const size = 128, canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const g = canvas.getContext("2d");
+  g.fillStyle = "#ffffff";
+  g.fillRect(0, 0, size, size);
+  const image = g.getImageData(0, 0, size, size), d = image.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const n = 200 + Math.random() * 55;
+    d[i] = d[i + 1] = d[i + 2] = n;
+  }
+  g.putImageData(image, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  return texture;
+})();
+const cloth = new THREE.MeshStandardMaterial({ color: "#16131d", map: clothTexture, roughness: 0.8 });
 const skin = new THREE.MeshStandardMaterial({ color: "#e2b48c", roughness: 0.7 });
 const steel = new THREE.MeshStandardMaterial({ color: "#d9e2ee", roughness: 0.3, metalness: 0.6 });
 const gold = new THREE.MeshStandardMaterial({ color: "#d6a64a", roughness: 0.5, metalness: 0.3 });

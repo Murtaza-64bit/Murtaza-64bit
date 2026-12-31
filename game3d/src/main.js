@@ -12,7 +12,15 @@ import { createKnight } from "./knight.js";
 const ARENA = 13, HEARTS = 5, PIPS = 7, SWING_HIT = 0.16, INVULNERABLE = 1.1, DODGE = 0.9;
 // Reach of the blade, measured from the giant's centre. The giant is about 1.5 wide, the blade about 2 long.
 const REACH = 4.6, GIANT_REACH = 5.2, WEAK_REACH = 3.6;
-const stage = createStage({ sky: "#1b1530", sun: "#e6dbff", sunFrom: [6, 14, 8], ambient: 0.45, fog: [28, 64], shadowRadius: 24 });
+const stage = createStage({ sky: "#1b1530", sun: "#ffe7c8", sunFrom: [6, 14, 8], ambient: 0.4, fog: [30, 70], shadowRadius: 24, look: "film", exposure: 0.95 });
+// A cool rim light from behind, so that the figures stand out of the dark arena.
+const rim = new THREE.DirectionalLight("#8fa8ff", 1.6);
+rim.position.set(-9, 7, -12);
+stage.scene.add(rim);
+// A dark edge around the picture, as in a film still.
+const vignette = document.createElement("div");
+vignette.style.cssText = "position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 45%,#000b 100%);z-index:5";
+document.body.append(vignette);
 const input = createInput(stage.canvas, { buttons: ["jump", "action", "run"], stick: "anywhere" });
 const sound = createSound(), bursts = createBursts(stage.scene), shake = createShake(stage.camera);
 const hud = createHud({ hearts: "القلوب", boss: "الزعيم", charge: "الشحن" }, { onSound: () => (sound.mute(), sound.muted) });
@@ -22,8 +30,29 @@ const game = { phase: "loading", time: 0, hearts: HEARTS, pips: 0, invulnerable:
 window.__game = game;
 
 // ---- World -------------------------------------------------------------------------------------------------------------
-const stone = new THREE.MeshStandardMaterial({ color: "#3a3446", roughness: 1 });
-const rimMaterial = new THREE.MeshStandardMaterial({ color: "#8f7cc4", roughness: 0.6, emissive: "#3b2a6b", emissiveIntensity: 0.4 });
+// A surface with grain, so that stone and cloth do not look like flat paint.
+function grain(base, spread, repeat = 3) {
+  const size = 256, canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const g = canvas.getContext("2d");
+  g.fillStyle = base;
+  g.fillRect(0, 0, size, size);
+  const image = g.getImageData(0, 0, size, size), d = image.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const n = (Math.random() - 0.5) * spread;
+    d[i] = Math.min(255, Math.max(0, d[i] + n));
+    d[i + 1] = Math.min(255, Math.max(0, d[i + 1] + n));
+    d[i + 2] = Math.min(255, Math.max(0, d[i + 2] + n));
+  }
+  g.putImageData(image, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(repeat, repeat);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+const stone = new THREE.MeshStandardMaterial({ color: "#ffffff", map: grain("#3a3446", 46, 4), roughness: 0.95 });
+const rimMaterial = new THREE.MeshStandardMaterial({ color: "#8f7cc4", roughness: 0.45, metalness: 0.2, emissive: "#3b2a6b", emissiveIntensity: 0.3 });
 
 function buildArena() {
   const floor = new THREE.Mesh(new THREE.CylinderGeometry(ARENA, ARENA + 0.6, 0.6, 56), stone);
@@ -231,6 +260,11 @@ stage.onFrame(dt => {
   stage.focus(walker.position);
   knight.animate(dt, walker.velocity.length());
   bursts.update(dt);
+  // Dust in the air, drifting slowly in the light.
+  if (Math.random() < dt * 4) {
+    const angle = Math.random() * Math.PI * 2, distance = Math.random() * 11;
+    bursts.burst({ x: Math.cos(angle) * distance, y: 0.5 + Math.random() * 4, z: Math.sin(angle) * distance }, { colors: ["#e6dcff", "#ffd9a8"], count: 1, speed: 0.15, life: 5 });
+  }
   shake.apply(dt);
 });
 

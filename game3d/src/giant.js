@@ -14,7 +14,25 @@ export function createGiant(scene, ctx) {
   scene.add(root, warn);
 
   const mat = (color, roughness = 0.9) => new THREE.MeshStandardMaterial({ color, roughness });
-  const dough = mat("#c58b56"), crust = mat("#8a5230"), apron = mat("#f3eee2"), hat = mat("#fbfbf5"), dark = mat("#2a1b14");
+  // Dough and crust with a mottled surface, so that the baker looks baked, not painted.
+  const flour = (base, spread) => {
+    const size = 256, canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size;
+    const g = canvas.getContext("2d");
+    g.fillStyle = "#ffffff";
+    g.fillRect(0, 0, size, size);
+    const image = g.getImageData(0, 0, size, size), d = image.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const n = 255 - Math.random() * spread;
+      d[i] = d[i + 1] = d[i + 2] = n;
+    }
+    g.putImageData(image, 0, 0);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    return new THREE.MeshStandardMaterial({ color: base, map: texture, roughness: 0.9 });
+  };
+  const dough = flour("#c58b56", 60), crust = flour("#8a5230", 90), apron = flour("#f3eee2", 25), hat = flour("#fbfbf5", 15), dark = mat("#2a1b14");
   const horn = mat("#3b2a24"), flame = new THREE.MeshStandardMaterial({ color: "#ff6a3d", emissive: "#ff3d1a", emissiveIntensity: 0.6 });
   const part = (geometry, material, x, y, z, parent = pivot) => {
     const mesh = new THREE.Mesh(geometry, material);
