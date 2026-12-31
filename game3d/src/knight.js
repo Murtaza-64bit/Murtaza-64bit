@@ -70,9 +70,9 @@ export function createKnight() {
       }
       swing.t += dt;
       const k = Math.min(1, swing.t / swing.length);
-      // Raised behind the head, then cut down and forward.
-      armR.rotation.x = THREE.MathUtils.lerp(-2.6, swing.big ? 1.6 : 1.2, k);
-      armR.rotation.z = swing.big ? -0.2 : -0.1;
+      // Souls-style: the blade starts out to the side and sweeps flat across the front, at the height of the chest.
+      armR.rotation.x = -0.3 - 0.25 * k;
+      armR.rotation.z = swing.big ? THREE.MathUtils.lerp(1.9, -1.3, k) : THREE.MathUtils.lerp(1.5, -1.0, k);
       if (k >= 1) swing = null;
     },
   };
