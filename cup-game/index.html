@@ -12,7 +12,7 @@
 </head>
 <body>
 <canvas id="c" width="960" height="540"></canvas>
-<div class="hint">← → أو A D للحركة · مسافة / W للقفز · X أو J للإطلاق · Enter لإعادة اللعب</div>
+<div class="hint">← → أو A D للحركة · مسافة / W للقفز · X أو J للإطلاق · 1 2 3 4 لاختيار الشخصية</div>
 <script>
 (() => {
   const canvas = document.getElementById('c');
@@ -27,15 +27,24 @@
   const RED = '#d62828';
   const CUP = '#fbfbf7';
 
+  // Physical key codes, so controls also work with an Arabic keyboard layout.
   const keys = {};
   const pressed = {};
   addEventListener('keydown', e => {
-    if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key)) e.preventDefault();
-    const k = e.key.toLowerCase();
-    if (!keys[k]) pressed[k] = true;
-    keys[k] = true;
+    if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code)) e.preventDefault();
+    if (!keys[e.code]) pressed[e.code] = true;
+    keys[e.code] = true;
   });
-  addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+  addEventListener('keyup', e => { keys[e.code] = false; });
+  addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+
+  // ---------- the cast ----------
+  const HEROES = [
+    { name: 'طوبة',  head: 'brick',  accent: '#c4532d', shorts: '#c4532d' },
+    { name: 'كوبي', head: 'cup',    accent: '#d62828', shorts: '#d62828' },
+    { name: 'مجّو',  head: 'mug',    accent: '#2a6fdb', shorts: '#2a6fdb' },
+    { name: 'برّاد', head: 'teapot', accent: '#2f9e5b', shorts: '#7b3fa0' },
+  ];
 
   const platforms = [
     { x: 150, y: 370, w: 170 },
@@ -45,45 +54,58 @@
     { x: 620, y: 160, w: 140 },
   ];
 
-  let player, bullets, enemies, score, hp, invuln, frame, gameOver;
+  const BOSS_AT = 6; // balls to defeat before the boss shows up
+  let scene = 'select', choice = 0;
+  let player, bullets, seeds, enemies, boss, score, hp, invuln, frame = 0;
 
-  function reset() {
-    player = { x: 140, y: GROUND, vx: 0, vy: 0, onGround: true, face: 1, t: 0, shootCd: 0, shootAnim: 0 };
-    bullets = [];
+  function start() {
+    player = { hero: HEROES[choice], x: 140, y: GROUND, vx: 0, vy: 0, onGround: true, face: 1, t: 0, shootCd: 0, shootAnim: 0 };
+    bullets = []; seeds = []; boss = null;
     enemies = [
-      { baseX: 520, baseY: 250, t: 0, alive: true, respawn: 0 },
-      { baseX: 760, baseY: 120, t: 2, alive: true, respawn: 0 },
-      { baseX: 250, baseY: 130, t: 4, alive: true, respawn: 0 },
-    ];
-    score = 0; hp = 3; invuln = 0; frame = 0; gameOver = false;
+      { baseX: 520, baseY: 444, height: 120, t: 0 },
+      { baseX: 780, baseY: 344, height: 110, t: 2 },
+      { baseX: 250, baseY: 164, height: 70,  t: 4 },
+    ].map(en => ({ ...en, x: en.baseX, y: en.baseY - en.height, squash: 0, alive: true, respawn: 0 }));
+    score = 0; hp = 3; invuln = 0; scene = 'play';
+  }
+
+  function hurt() {
+    if (invuln > 0) return;
+    hp--; invuln = 90;
+    if (hp <= 0) scene = 'over';
   }
 
   function update() {
     frame++;
-    if (gameOver) {
-      if (pressed['enter']) reset();
-      return;
+    if (scene === 'select') {
+      if (pressed.ArrowLeft || pressed.KeyA) choice = (choice + HEROES.length - 1) % HEROES.length;
+      if (pressed.ArrowRight || pressed.KeyD) choice = (choice + 1) % HEROES.length;
+      HEROES.forEach((h, i) => { if (pressed['Digit' + (i + 1)] || pressed['Numpad' + (i + 1)]) choice = i; });
+      if (pressed.Enter || pressed.NumpadEnter || pressed.Space) start();
+    } else if (scene === 'play') {
+      play();
+    } else if (pressed.Enter || pressed.NumpadEnter) {
+      scene = 'select';
     }
+    for (const k in pressed) delete pressed[k];
+  }
+
+  function play() {
     const p = player;
-    const left = keys['arrowleft'] || keys['a'];
-    const right = keys['arrowright'] || keys['d'];
-    const move = (right ? 1 : 0) - (left ? 1 : 0);
+    const move = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0);
     p.vx = move * 4.2;
     if (move) p.face = move;
 
-    const jumpPressed = pressed[' '] || pressed['w'] || pressed['arrowup'];
-    if (jumpPressed && p.onGround) { p.vy = -12.5; p.onGround = false; }
+    if ((pressed.Space || pressed.KeyW || pressed.ArrowUp) && p.onGround) { p.vy = -12.5; p.onGround = false; }
 
     const prevY = p.y;
     p.vy += 0.65;
-    p.x += p.vx;
+    p.x = Math.max(30, Math.min(W - 30, p.x + p.vx));
     p.y += p.vy;
-    p.x = Math.max(30, Math.min(W - 30, p.x));
 
     p.onGround = false;
     if (p.vy >= 0) {
-      const surfaces = [{ x: 0, y: GROUND, w: W }, ...platforms];
-      for (const s of surfaces) {
+      for (const s of [{ x: 0, y: GROUND, w: W }, ...platforms]) {
         if (p.x > s.x - 10 && p.x < s.x + s.w + 10 && prevY <= s.y && p.y >= s.y) {
           p.y = s.y; p.vy = 0; p.onGround = true;
         }
@@ -94,43 +116,67 @@
     p.shootCd = Math.max(0, p.shootCd - 1);
     p.shootAnim = Math.max(0, p.shootAnim - 1);
 
-    if ((keys['x'] || keys['j'] || keys['z']) && p.shootCd === 0) {
-      const hand = handPos();
-      bullets.push({ x: hand.x, y: hand.y, vx: p.face * 11, life: 90 });
+    if ((keys.KeyX || keys.KeyJ || keys.KeyZ) && p.shootCd === 0) {
+      bullets.push({ x: p.x + p.face * 46, y: p.y - 66, vx: p.face * 11, life: 90 });
       p.shootCd = 13;
       p.shootAnim = 12;
     }
 
     bullets.forEach(b => { b.x += b.vx; b.life--; });
-    bullets = bullets.filter(b => b.life > 0 && b.x > -20 && b.x < W + 20);
+    const hitsPlayer = (x, y, r) => Math.hypot(p.x - x, (p.y - 70) - y) < r + 20 || Math.hypot(p.x - x, (p.y - 30) - y) < r + 16;
 
     enemies.forEach(en => {
       if (!en.alive) {
-        en.respawn--;
-        if (en.respawn <= 0) en.alive = true;
+        if (!boss && --en.respawn <= 0) en.alive = true;
         return;
       }
       en.t += 0.02;
       en.x = en.baseX + Math.sin(en.t) * 120;
-      en.y = en.baseY + Math.sin(en.t * 2) * 18;
+      const hop = Math.abs(Math.sin(en.t * 2.4));
+      en.y = en.baseY - hop * en.height;
+      en.squash = Math.max(0, 1 - hop * 4); // flattens as it lands
       for (const b of bullets) {
-        if (Math.hypot(b.x - en.x, b.y - en.y) < 30) {
+        if (b.life > 0 && Math.hypot(b.x - en.x, b.y - en.y) < 30) {
           en.alive = false; en.respawn = 180; b.life = 0; score++;
+          break;
         }
       }
-      if (invuln === 0 && Math.hypot(p.x - en.x, (p.y - 45) - en.y) < 40) {
-        hp--; invuln = 90;
-        if (hp <= 0) gameOver = true;
-      }
+      if (en.alive && hitsPlayer(en.x, en.y, 20)) hurt();
     });
 
-    if (invuln > 0) invuln--;
-    for (const k in pressed) pressed[k] = false;
-  }
+    if (!boss && score >= BOSS_AT) {
+      boss = { x: 830, y: 620, hp: 25, t: 0, flash: 0 };
+      enemies.forEach(en => { en.alive = false; });
+    }
+    if (boss) {
+      boss.t++;
+      boss.flash = Math.max(0, boss.flash - 1);
+      if (boss.y > 330) boss.y -= 4; // rises out of the ground, harmless until up
+      else {
+        if (boss.t % 80 === 0) {
+          const a = Math.atan2(p.y - 50 - boss.y, p.x - boss.x);
+          seeds.push({ x: boss.x - 20, y: boss.y + 10, vx: Math.cos(a) * 4.5, vy: Math.sin(a) * 4.5 });
+        }
+        for (const b of bullets) {
+          if (b.life > 0 && Math.hypot(b.x - boss.x, b.y - boss.y) < 62) { b.life = 0; boss.hp--; boss.flash = 6; score++; }
+        }
+        // the stem counts too, so a grounded hero can reach the boss
+        for (const b of bullets) {
+          if (b.life > 0 && b.y > boss.y && Math.abs(b.x - boss.x) < 16) { b.life = 0; boss.hp--; boss.flash = 6; score++; }
+        }
+        if (hitsPlayer(boss.x, boss.y, 55)) hurt();
+        if (boss.hp <= 0) scene = 'won';
+      }
+    }
 
-  function handPos() {
-    // front hand location in world coordinates (used for bullet spawn)
-    return { x: player.x + player.face * 40, y: player.y - 70 };
+    seeds.forEach(d => {
+      d.x += d.vx; d.y += d.vy;
+      if (hitsPlayer(d.x, d.y, 8)) { hurt(); d.x = -999; }
+    });
+    seeds = seeds.filter(d => d.x > -20 && d.x < W + 20 && d.y > -20 && d.y < H + 20);
+    bullets = bullets.filter(b => b.life > 0 && b.x > -20 && b.x < W + 20);
+
+    if (invuln > 0) invuln--;
   }
 
   // ---------- Cuphead-style drawing helpers ----------
@@ -149,123 +195,232 @@
     ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke();
   }
 
-  function glove(x, y, r = 8) {
-    outlinedPath(() => ctx.arc(x, y, r, 0, Math.PI * 2), GLOVE, 3);
+  const circle = (x, y, r, fill, lw = 3) => outlinedPath(() => ctx.arc(x, y, r, 0, Math.PI * 2), fill, lw);
+  const oval = (x, y, rx, ry, fill, lw = 3, rot = 0) => outlinedPath(() => ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2), fill, lw);
+
+  function curve(x1, y1, cx, cy, x2, y2, lw = 3, col = INK) {
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.quadraticCurveTo(cx, cy, x2, y2);
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.stroke();
+  }
+
+  // Four-finger cartoon glove with a cuff.
+  function glove(x, y, r = 9) {
+    [-5, 1, 6].forEach(dy => circle(x + r * 0.7, y + dy, 4, GLOVE, 2.5));
+    circle(x, y, r, GLOVE);
+    circle(x - 1, y - r + 1, 4, GLOVE, 2.5);
+    oval(x - r, y, 4, 7, GLOVE, 2.5);
   }
 
   function shoe(x, y) {
-    outlinedPath(() => ctx.ellipse(x + 3, y, 9, 5, 0, 0, Math.PI * 2), SHOE, 3);
+    outlinedPath(() => {
+      ctx.moveTo(x - 9, y + 3);
+      ctx.quadraticCurveTo(x - 10, y - 9, x + 2, y - 7);
+      ctx.quadraticCurveTo(x + 18, y - 6, x + 17, y + 3);
+      ctx.closePath();
+    }, '#8a4b2a', 3);
+    curve(x + 7, y - 3, x + 12, y - 3, x + 13, y, 2, '#f0c9a0');
   }
 
-  // Draws the character with its feet at (0,0) in local space.
-  function drawCuphead(p) {
+  // Classic 1930s "pie-cut" eye.
+  function pieEye(x, y, rx, ry) {
+    oval(x, y, rx, ry, '#fff');
+    const px = x + rx * 0.25, py = y + ry * 0.2;
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    ctx.ellipse(px, py, rx * 0.55, ry * 0.65, 0, -0.35, Math.PI * 2 - 1.15);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function grin(x, y, open) {
+    if (open) {
+      outlinedPath(() => { ctx.moveTo(x - 10, y); ctx.quadraticCurveTo(x, y + 18, x + 12, y - 1); ctx.quadraticCurveTo(x, y + 4, x - 10, y); }, '#5b1414', 3);
+      oval(x + 1, y + 6, 4, 2.5, '#f07a7a', 1);
+    } else {
+      curve(x - 11, y - 1, x + 1, y + 9, x + 13, y - 3);
+      curve(x - 13, y - 3, x - 11, y - 1, x - 10, y + 2, 2);
+    }
+  }
+
+  // Heads are drawn around (0, -110).
+  function drawHead(hero, open) {
+    if (hero.head === 'cup') {
+      // handle
+      curve(-28, -124, -52, -114, -26, -98, 11);
+      curve(-28, -124, -52, -114, -26, -98, 5, CUP);
+      outlinedPath(() => { ctx.moveTo(-32, -134); ctx.bezierCurveTo(-34, -78, 34, -78, 32, -134); ctx.closePath(); }, CUP, 4);
+      oval(0, -134, 32, 10, CUP, 4);
+      oval(0, -133, 25, 6, '#e9dcc3', 2);
+      // straw
+      outlinedPath(() => { ctx.moveTo(8, -133); ctx.lineTo(14, -162); ctx.lineTo(28, -170); ctx.lineTo(30, -163); ctx.lineTo(21, -158); ctx.lineTo(16, -133); ctx.closePath(); }, hero.accent, 3);
+      curve(11, -147, 14, -146, 18, -145, 3, '#fff');
+    } else if (hero.head === 'mug') {
+      curve(-24, -126, -52, -112, -24, -94, 13);
+      curve(-24, -126, -52, -112, -24, -94, 7, hero.accent);
+      outlinedPath(() => ctx.roundRect(-27, -144, 54, 60, [6, 6, 16, 16]), CUP, 4);
+      ctx.fillStyle = hero.accent;
+      ctx.fillRect(-25, -138, 50, 9); ctx.fillRect(-25, -93, 50, 4);
+      oval(0, -144, 27, 8, CUP, 4);
+      oval(0, -143, 20, 4.5, '#6f4326', 2);
+      // steam
+      const w = Math.sin(frame * 0.1) * 4;
+      curve(-5, -154, -13 + w, -165, -4, -176, 3, 'rgba(20,17,15,.45)');
+      curve(9, -154, 17 - w, -163, 9, -172, 3, 'rgba(20,17,15,.45)');
+    } else {
+      // teapot: handle, spout, round body, lid
+      curve(-28, -128, -56, -110, -26, -96, 12);
+      curve(-28, -128, -56, -110, -26, -96, 6, hero.accent);
+      outlinedPath(() => { ctx.moveTo(28, -104); ctx.quadraticCurveTo(46, -108, 46, -132); ctx.lineTo(56, -132); ctx.quadraticCurveTo(54, -96, 30, -92); ctx.closePath(); }, hero.accent, 3);
+      oval(0, -109, 34, 28, hero.accent, 4);
+      oval(0, -112, 27, 20, CUP, 2);
+      oval(0, -137, 21, 7, hero.accent, 3);
+      circle(0, -148, 6, '#f2c14e');
+    }
+    // face
+    pieEye(-7, -117, 8, 12);
+    pieEye(12, -117, 8, 12);
+    curve(-15, -131, -8, -135, -1, -129);
+    curve(7, -129, 14, -136, 21, -131);
+    oval(17, -104, 7, 5.5, '#e0442f');
+    circle(19, -106, 1.3, '#ffd9cf', 0.5);
+    grin(2, -99, open);
+  }
+
+  // The walking brick: the whole body is one block with a face.
+  function drawBrick(hero, open) {
+    outlinedPath(() => ctx.roundRect(-34, -122, 68, 84, 7), hero.accent, 5);
+    // side shading and mortar lines
+    ctx.fillStyle = 'rgba(0,0,0,.18)';
+    ctx.fillRect(-31, -119, 10, 78);
+    [-103, -62].forEach(y => curve(-31, y, 0, y + 1, 31, y, 3, '#f1d9b5'));
+    curve(-10, -119, -10, -111, -10, -104, 3, '#f1d9b5');
+    curve(12, -61, 12, -52, 12, -41, 3, '#f1d9b5');
+    // chips
+    curve(22, -122, 24, -114, 30, -112, 2.5);
+    curve(-33, -54, -26, -52, -25, -45, 2.5);
+    pieEye(-5, -86, 9, 13);
+    pieEye(17, -86, 9, 13);
+    curve(-15, -101, -6, -107, 2, -100, 4);
+    curve(10, -100, 18, -107, 27, -101, 4);
+    grin(6, -68, open);
+  }
+
+  // A hero with its feet at (0,0) in local space.
+  function drawHero(p) {
     const moving = Math.abs(p.vx) > 0.1 && p.onGround;
     const s = moving ? Math.sin(p.t) : 0;
-    const bob = !moving && p.onGround ? Math.sin(frame * 0.08) * 1.5 : 0;
+    const bob = !moving && p.onGround ? Math.sin(frame * 0.08) * 2 : 0;
     const shooting = p.shootAnim > 0;
 
     ctx.save();
     ctx.translate(Math.round(p.x), Math.round(p.y));
     ctx.scale(p.face, 1);
-    ctx.translate(0, bob);
 
-    const HIP_Y = -50;
-    const SHOULDER_Y = -70;
+    const HIP = -42, SHOULDER = -68;
+    const brick = p.hero.head === 'brick';
 
-    // ----- legs (back first) -----
     [false, true].forEach(front => {
       const ph = front ? s : -s;
-      const thigh = !p.onGround ? (front ? 0.6 : -0.3) : ph * 0.7;
-      const bend = !p.onGround ? 0.9 : 0.35 * (0.5 + 0.5 * Math.cos(ph * 3));
-      const shin = thigh - bend;
-      const hipX = front ? 6 : -6;
-      const knee = [hipX + Math.sin(thigh) * 26, HIP_Y + Math.cos(thigh) * 26];
-      const foot = [knee[0] + Math.sin(shin) * 24, knee[1] + Math.cos(shin) * 24];
-      hose([[hipX, HIP_Y], knee, foot], 7);
-      shoe(foot[0], foot[1] + 1);
+      const thigh = !p.onGround ? (front ? 0.9 : -0.4) : ph * 0.8 + (moving ? 0 : front ? 0.12 : -0.12);
+      const shin = thigh - (!p.onGround ? 1.1 : moving ? 0.3 * (1 + Math.cos(p.t + (front ? 0 : Math.PI))) : 0);
+      const hipX = front ? 8 : -8;
+      const knee = [hipX + Math.sin(thigh) * 20, HIP + Math.cos(thigh) * 20];
+      const foot = [knee[0] + Math.sin(shin) * 19, knee[1] + Math.cos(shin) * 19];
+      hose([[hipX, HIP], knee, foot], 7, INK);
+      shoe(foot[0], foot[1]);
     });
 
-    // ----- torso -----
-    hose([[0, HIP_Y + 2], [0, SHOULDER_Y + 4]], 11, SKIN);
+    ctx.translate(0, bob);
 
-    // ----- red shorts -----
-    outlinedPath(() => {
-      ctx.moveTo(-17, HIP_Y - 8);
-      ctx.quadraticCurveTo(0, HIP_Y - 12, 17, HIP_Y - 8);
-      ctx.lineTo(19, HIP_Y + 4);
-      ctx.quadraticCurveTo(0, HIP_Y + 10, -19, HIP_Y + 4);
-      ctx.closePath();
-    }, RED, 3);
-
-    // ----- arms -----
-    [false, true].forEach(front => {
-      const sx = 0, sy = SHOULDER_Y;
-      let a, b;
+    const arm = front => {
+      const sx = (front ? 1 : -1) * (brick ? 31 : 9);
+      let elbow, hand;
       if (front && shooting) {
-        // classic finger-gun pose: arm straight forward
-        const elbow = [sx + 22, sy + 1];
-        const hand = [sx + 40, sy];
-        hose([[sx, sy], elbow, hand], 6);
-        glove(hand[0] + 2, hand[1], 8);
-        return;
-      }
-      if (!p.onGround) {
-        a = front ? -2.7 : 2.0;
+        elbow = [sx + 17, SHOULDER + 3]; hand = [sx + 33, SHOULDER + 1];
       } else {
-        a = (front ? -s : s) * 0.7 + 0.2;
+        const side = front ? 1 : -1;
+        const a = !p.onGround ? side * 2.2 : side * 0.75 - s * side * 0.6;
+        elbow = [sx + Math.sin(a) * 16, SHOULDER + Math.cos(a) * 16];
+        hand = [elbow[0] + Math.sin(a * 0.8) * 14, elbow[1] + Math.cos(a * 0.8) * 14];
       }
-      b = a + 0.5;
-      const elbow = [sx + Math.sin(a) * 18, sy + Math.cos(a) * 18];
-      const hand = [elbow[0] + Math.sin(b) * 16, elbow[1] + Math.cos(b) * 16];
-      hose([[sx, sy], elbow, hand], 6);
-      glove(hand[0], hand[1], 8);
-    });
+      hose([[sx, SHOULDER], elbow, hand], 6, INK);
+      glove(hand[0], hand[1]);
+    };
 
-    // ----- neck -----
-    hose([[0, SHOULDER_Y + 2], [0, -84]], 6);
-
-    // ----- cup head -----
-    // bowl
+    arm(false);
+    if (brick) {
+      drawBrick(p.hero, shooting || !p.onGround);
+      arm(true);
+      ctx.restore();
+      return;
+    }
+    // torso and shorts
+    oval(0, -62, 16, 20, SKIN);
     outlinedPath(() => {
-      ctx.moveTo(-28, -124);
-      ctx.lineTo(-25, -96);
-      ctx.quadraticCurveTo(0, -80, 25, -96);
-      ctx.lineTo(28, -124);
+      ctx.moveTo(-16, -59);
+      ctx.quadraticCurveTo(0, -55, 16, -59);
+      ctx.lineTo(18, -38); ctx.lineTo(3, -38); ctx.lineTo(0, -44); ctx.lineTo(-3, -38); ctx.lineTo(-18, -38);
       ctx.closePath();
-    }, CUP, 4);
-    // rim
-    outlinedPath(() => ctx.ellipse(0, -124, 28, 8, 0, 0, Math.PI * 2), '#fffdf4', 4);
-    // red stripe on bowl
-    ctx.fillStyle = RED;
-    ctx.beginPath();
-    ctx.moveTo(-26, -112); ctx.lineTo(26, -112); ctx.lineTo(25, -106); ctx.lineTo(-25, -106); ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
-    // straw
-    outlinedPath(() => {
-      ctx.rect(12, -150, 6, 24);
-    }, RED, 3);
-    outlinedPath(() => {
-      ctx.rect(12, -150, 6, 4);
-    }, '#ffffff', 2);
+    }, p.hero.shorts, 3);
+    circle(-6, -52, 2.5, '#ffe28a', 1.5);
+    circle(6, -52, 2.5, '#ffe28a', 1.5);
 
-    // eyes
-    [-10, 10].forEach(ex => {
-      outlinedPath(() => ctx.ellipse(ex, -116, 8, 10, 0, 0, Math.PI * 2), '#ffffff', 3);
-      ctx.fillStyle = INK;
-      ctx.beginPath(); ctx.arc(ex + 3, -114, 3.6, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#fff';
-      ctx.beginPath(); ctx.arc(ex + 4.5, -116.5, 1.2, 0, Math.PI * 2); ctx.fill();
-    });
-    // brows
-    ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(-17, -130); ctx.quadraticCurveTo(-10, -134, -3, -129); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(3, -129); ctx.quadraticCurveTo(10, -134, 17, -130); ctx.stroke();
-    // mouth
-    ctx.beginPath();
-    if (shooting) { ctx.arc(2, -96, 4, 0, Math.PI * 2); ctx.fillStyle = INK; ctx.fill(); }
-    else { ctx.moveTo(-6, -99); ctx.quadraticCurveTo(0, -95, 8, -99); ctx.stroke(); }
+    hose([[1, -78], [1, -96]], 9, SKIN);
+    drawHead(p.hero, shooting || !p.onGround);
+    arm(true);
+    ctx.restore();
+  }
 
+  // Enemy: a mean rubber ball that bounces around.
+  function drawBall(en) {
+    const R = 27;
+    ctx.save();
+    // squash and stretch around the bottom of the ball
+    ctx.translate(en.x, en.y + R);
+    ctx.scale(1 + en.squash * 0.28, 1 - en.squash * 0.24);
+    ctx.translate(0, -R);
+    const wave = Math.sin(frame * 0.2) * 5;
+    // little arms with clenched gloves
+    hose([[-22, 6], [-38, 12], [-40, -4 + wave]], 4, INK);
+    hose([[22, 6], [38, 12], [40, -4 - wave]], 4, INK);
+    circle(-40, -6 + wave, 7, GLOVE); circle(40, -6 - wave, 7, GLOVE);
+
+    const g = ctx.createRadialGradient(-9, -11, 3, 0, 0, R + 4);
+    g.addColorStop(0, '#ff8a70'); g.addColorStop(0.55, '#d93a2b'); g.addColorStop(1, '#8f1c17');
+    circle(0, 0, R, g, 5);
+    // stripe around the ball
+    ctx.save();
+    ctx.beginPath(); ctx.arc(0, 0, R - 2.5, 0, Math.PI * 2); ctx.clip();
+    curve(-32, 12, 0, 30, 32, 12, 8, '#ffd36b');
+    ctx.restore();
+    oval(-13, -17, 7, 4, 'rgba(255,255,255,.75)', 0.5, -0.6);
+
+    pieEye(-7, -5, 7, 10); pieEye(10, -5, 7, 10);
+    curve(-18, -21, -9, -18, -1, -12, 4.5); curve(21, -21, 12, -18, 4, -12, 4.5);
+    // toothy sneer
+    outlinedPath(() => { ctx.moveTo(-13, 9); ctx.quadraticCurveTo(1, 13, 16, 7); ctx.quadraticCurveTo(3, 26, -13, 9); }, '#fff', 3);
+    curve(-9, 14, 2, 17, 12, 13, 2);
+    ctx.restore();
+  }
+
+  // Boss: an angry flower on a swaying stem.
+  function drawBoss(b) {
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    const sway = Math.sin(frame * 0.05) * 14;
+    curve(0, 30, sway, 90, 0, 200, 20); curve(0, 30, sway, 90, 0, 200, 12, '#3f8f46');
+    oval(-28, 100, 28, 11, '#4fa857', 4, 0.5); oval(30, 112, 28, 11, '#4fa857', 4, -0.5);
+    for (let i = 0; i < 10; i++) {
+      const a = i * Math.PI / 5 + Math.sin(frame * 0.02) * 0.15;
+      oval(Math.cos(a) * 54, Math.sin(a) * 54, 24, 15, '#e8572f', 4, a);
+    }
+    circle(0, 0, 48, b.flash ? '#fff' : '#ffc93c', 5);
+    pieEye(-17, -10, 11, 16); pieEye(13, -10, 11, 16);
+    curve(-32, -36, -17, -30, -5, -22, 6); curve(30, -36, 17, -30, 5, -22, 6);
+    outlinedPath(() => { ctx.moveTo(-30, 16); ctx.quadraticCurveTo(0, 8, 28, 16); ctx.quadraticCurveTo(0, 50, -30, 16); }, '#5b1414', 4);
+    ctx.fillStyle = '#fff';
+    for (let x = -22; x < 20; x += 12) { ctx.beginPath(); ctx.moveTo(x, 14); ctx.lineTo(x + 6, 23); ctx.lineTo(x + 12, 14); ctx.fill(); }
     ctx.restore();
   }
 
@@ -275,19 +430,6 @@
     outlinedPath(() => ctx.arc(0, 0, 7, 0, Math.PI * 2), '#fff3a0', 3);
     ctx.fillStyle = '#ffb703';
     ctx.beginPath(); ctx.arc(0, 0, 3, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
-  }
-
-  function drawEnemy(en) {
-    if (!en.alive) return;
-    ctx.save();
-    ctx.translate(en.x, en.y);
-    outlinedPath(() => ctx.ellipse(0, 0, 26, 22, 0, 0, Math.PI * 2), '#9ed9a1', 4);
-    [-8, 8].forEach(ex => {
-      outlinedPath(() => ctx.ellipse(ex, -4, 6, 8, 0, 0, Math.PI * 2), '#fff', 2.5);
-      ctx.fillStyle = INK;
-      ctx.beginPath(); ctx.arc(ex + 2, -3, 2.6, 0, Math.PI * 2); ctx.fill();
-    });
     ctx.restore();
   }
 
@@ -318,11 +460,14 @@
     });
   }
 
+  function label(text, x, y, size, col = INK) {
+    ctx.font = 'bold ' + size + 'px sans-serif';
+    ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.direction = 'rtl';
+    ctx.fillText(text, x, y);
+  }
+
   function drawHUD() {
-    ctx.font = 'bold 22px sans-serif';
-    ctx.fillStyle = INK;
-    ctx.textAlign = 'left';
-    ctx.fillText('النقاط: ' + score, 20, 34);
+    label('النقاط: ' + score, 75, 34, 22);
     for (let i = 0; i < 3; i++) {
       const hx = 30 + i * 30, hy = 56;
       ctx.beginPath();
@@ -332,28 +477,54 @@
       ctx.fillStyle = i < hp ? '#e63946' : '#bbb';
       ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.stroke();
     }
+    if (boss) {
+      outlinedPath(() => ctx.rect(330, 18, 300, 18), '#fff3d6', 3);
+      ctx.fillStyle = '#e8572f';
+      ctx.fillRect(332, 20, 296 * Math.max(0, boss.hp) / 25, 14);
+      label('الزهرة الغاضبة', 480, 58, 18);
+    }
+  }
+
+  function drawSelect() {
+    label('اختر شخصيتك', W / 2, 90, 46);
+    HEROES.forEach((hero, i) => {
+      const x = 135 + i * 230;
+      outlinedPath(() => ctx.roundRect(x - 100, 130, 200, 310, 18), i === choice ? '#fff8e1' : '#efdcab', i === choice ? 8 : 3);
+      ctx.save();
+      ctx.translate(x, 390); ctx.scale(1.3, 1.3);
+      drawHero({ hero, x: 0, y: 0, vx: 0, face: 1, t: 0, onGround: true, shootAnim: 0 });
+      ctx.restore();
+      label((i + 1) + ' · ' + hero.name, x, 426, 24);
+    });
+    label('← → للاختيار · Enter للبدء', W / 2, 510, 22, '#fff3d6');
   }
 
   function render() {
     drawBackground();
-    enemies.forEach(drawEnemy);
+    if (scene === 'select') { drawSelect(); return; }
+    if (boss) drawBoss(boss);
+    enemies.forEach(en => { if (en.alive) drawBall(en); });
+    seeds.forEach(d => circle(d.x, d.y, 9, '#6b3b1d'));
     bullets.forEach(drawBullet);
-    if (!(invuln > 0 && Math.floor(frame / 4) % 2 === 0)) drawCuphead(player);
+    if (!(invuln > 0 && Math.floor(frame / 4) % 2 === 0)) drawHero(player);
     drawHUD();
 
-    if (gameOver) {
+    if (scene === 'over' || scene === 'won') {
       ctx.fillStyle = 'rgba(20,17,15,0.6)';
       ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = '#fff3d6';
-      ctx.textAlign = 'center';
-      ctx.font = 'bold 52px sans-serif';
-      ctx.fillText('انتهت اللعبة', W / 2, H / 2 - 10);
-      ctx.font = '22px sans-serif';
-      ctx.fillText('اضغط Enter للإعادة · النقاط: ' + score, W / 2, H / 2 + 30);
+      label(scene === 'won' ? 'فزت!' : 'انتهت اللعبة', W / 2, H / 2 - 10, 52, '#fff3d6');
+      label('اضغط Enter لاختيار شخصية · النقاط: ' + score, W / 2, H / 2 + 34, 22, '#fff3d6');
     }
   }
 
-  reset();
+  canvas.addEventListener('pointerdown', e => {
+    if (scene !== 'select') return;
+    const r = canvas.getBoundingClientRect();
+    const x = (e.clientX - r.left) * W / r.width;
+    const i = HEROES.findIndex((h, n) => Math.abs(x - (135 + n * 230)) <= 100);
+    if (i >= 0) { choice = i; start(); }
+  });
+
   function loop() {
     update();
     render();
