@@ -10,6 +10,8 @@ import { createGiant, MAX_HP } from "./giant.js";
 import { createKnight } from "./knight.js";
 
 const ARENA = 13, HEARTS = 5, PIPS = 7, SWING_HIT = 0.16, INVULNERABLE = 1.1, DODGE = 0.9;
+// Reach of the blade, measured from the giant's centre. The giant is about 1.5 wide, the blade about 2 long.
+const REACH = 4.6, GIANT_REACH = 5.2, WEAK_REACH = 3.6;
 const stage = createStage({ sky: "#1b1530", sun: "#e6dbff", sunFrom: [6, 14, 8], ambient: 0.45, fog: [28, 64], shadowRadius: 24 });
 const input = createInput(stage.canvas, { buttons: ["jump", "action", "run"], stick: "anywhere" });
 const sound = createSound(), bursts = createBursts(stage.scene), shake = createShake(stage.camera);
@@ -110,8 +112,8 @@ function resolveSlash(big) {
   const weak = giant.weakPoint();
   const weakDistance = Math.hypot(weak.x - p.x, weak.z - p.z);
   if (big) {
-    if (d < 4.4) {
-      if (giant.exposed && weakDistance < 4) {
+    if (d < GIANT_REACH) {
+      if (giant.exposed && weakDistance < WEAK_REACH) {
         giant.hurt(12);
         hud.note("نقطة الضعف! ضربة كبرى");
         bursts.burst(weak, { colors: ["#ff3046", "#fff"], count: 40, speed: 6 });
@@ -126,8 +128,8 @@ function resolveSlash(big) {
     setPips(0);
     return;
   }
-  if (d < 3.4) {
-    const onWeak = giant.exposed && weakDistance < 3;
+  if (d < REACH) {
+    const onWeak = giant.exposed && weakDistance < WEAK_REACH;
     giant.hurt(onWeak ? 3 : 1);
     if (onWeak) {
       bursts.burst(weak, { colors: ["#ff3046", "#ffd0d6"], count: 18 });
@@ -162,7 +164,9 @@ async function finish(won) {
 }
 
 // ---- Loop --------------------------------------------------------------------------------------------------------------
-let swingHit = false;
+let swingHit = false, mouseAttack = false;
+// A left click on the scene is a slash too, the same as E.
+stage.canvas.addEventListener("pointerdown", e => { if (e.pointerType === "mouse" && e.button === 0) mouseAttack = true; });
 stage.onStep(dt => {
   input.update();
   if (game.phase !== "play") return;
@@ -194,7 +198,9 @@ stage.onStep(dt => {
   }
 
   // The slash: it starts on a press, and hits a moment later when the blade is out.
-  if (input.pressed("action") && knight.elapsed < 0) {
+  const wantsSlash = input.pressed("action") || mouseAttack;
+  mouseAttack = false;
+  if (wantsSlash && knight.elapsed < 0) {
     knight.swing(game.pips >= PIPS);
     swingHit = false;
     sound.play("tick", { pitch: game.pips >= PIPS ? 0.6 : 1.4 });
