@@ -54,6 +54,7 @@
     { x: 620, y: 160, w: 140 },
   ];
 
+  const BALL_R = 32;
   const BOSS_AT = 6; // balls to defeat before the boss shows up
   let scene = 'select', choice = 0;
   let player, bullets, seeds, enemies, boss, score, hp, invuln, frame = 0;
@@ -61,11 +62,10 @@
   function start() {
     player = { hero: HEROES[choice], x: 140, y: GROUND, vx: 0, vy: 0, onGround: true, face: 1, t: 0, shootCd: 0, shootAnim: 0 };
     bullets = []; seeds = []; boss = null;
-    enemies = [
-      { baseX: 520, baseY: 444, height: 120, t: 0 },
-      { baseX: 780, baseY: 344, height: 110, t: 2 },
-      { baseX: 250, baseY: 164, height: 70,  t: 4 },
-    ].map(en => ({ ...en, x: en.baseX, y: en.baseY - en.height, squash: 0, alive: true, respawn: 0 }));
+    // balls roll in from the right, spaced out so each can be jumped
+    enemies = [620, 980, 1340].map((x, i) => (
+      { x, y: GROUND - BALL_R, speed: 2.6 + i * 0.3, angle: 0, alive: true, respawn: 0 }
+    ));
     score = 0; hp = 3; invuln = 0; scene = 'play';
   }
 
@@ -127,17 +127,15 @@
 
     enemies.forEach(en => {
       if (!en.alive) {
-        if (!boss && --en.respawn <= 0) en.alive = true;
+        if (!boss && --en.respawn <= 0) { en.alive = true; en.x = W + 60; }
         return;
       }
-      en.t += 0.02;
-      en.x = en.baseX + Math.sin(en.t) * 120;
-      const hop = Math.abs(Math.sin(en.t * 2.4));
-      en.y = en.baseY - hop * en.height;
-      en.squash = Math.max(0, 1 - hop * 4); // flattens as it lands
+      en.x -= en.speed;
+      en.angle -= en.speed / BALL_R; // rotation matches the distance rolled
+      if (en.x < -60) en.x = W + 60 + Math.random() * 240;
       for (const b of bullets) {
-        if (b.life > 0 && Math.hypot(b.x - en.x, b.y - en.y) < 30) {
-          en.alive = false; en.respawn = 180; b.life = 0; score++;
+        if (b.life > 0 && en.x < W && Math.hypot(b.x - en.x, b.y - en.y) < BALL_R + 8) {
+          en.alive = false; en.respawn = 90; b.life = 0; score++;
           break;
         }
       }
@@ -372,35 +370,36 @@
     ctx.restore();
   }
 
-  // Enemy: a mean rubber ball that bounces around.
+  // Enemy: a mean rubber ball that rolls along the ground.
   function drawBall(en) {
-    const R = 27;
+    const R = BALL_R;
     ctx.save();
-    // squash and stretch around the bottom of the ball
-    ctx.translate(en.x, en.y + R);
-    ctx.scale(1 + en.squash * 0.28, 1 - en.squash * 0.24);
-    ctx.translate(0, -R);
-    const wave = Math.sin(frame * 0.2) * 5;
-    // little arms with clenched gloves
-    hose([[-22, 6], [-38, 12], [-40, -4 + wave]], 4, INK);
-    hose([[22, 6], [38, 12], [40, -4 - wave]], 4, INK);
-    circle(-40, -6 + wave, 7, GLOVE); circle(40, -6 - wave, 7, GLOVE);
+    ctx.translate(en.x, en.y);
+    // dust kicked up behind it
+    for (let i = 0; i < 3; i++) {
+      const k = (frame * 0.08 + i / 3) % 1;
+      circle(R + 6 + k * 34, R - 6 - k * 10, 7 * (1 - k) + 1, '#fff6dd', 2);
+    }
 
-    const g = ctx.createRadialGradient(-9, -11, 3, 0, 0, R + 4);
+    const g = ctx.createRadialGradient(-10, -12, 3, 0, 0, R + 4);
     g.addColorStop(0, '#ff8a70'); g.addColorStop(0.55, '#d93a2b'); g.addColorStop(1, '#8f1c17');
     circle(0, 0, R, g, 5);
-    // stripe around the ball
+    // the stripes and stars spin with the ball
     ctx.save();
     ctx.beginPath(); ctx.arc(0, 0, R - 2.5, 0, Math.PI * 2); ctx.clip();
-    curve(-32, 12, 0, 30, 32, 12, 8, '#ffd36b');
+    ctx.rotate(en.angle);
+    curve(-36, 14, 0, 34, 36, 14, 9, '#ffd36b');
+    curve(-36, -14, 0, -34, 36, -14, 9, '#ffd36b');
+    circle(-R + 7, 0, 4, '#fff', 2); circle(R - 7, 0, 4, '#fff', 2);
     ctx.restore();
-    oval(-13, -17, 7, 4, 'rgba(255,255,255,.75)', 0.5, -0.6);
+    oval(-15, -20, 7, 4, 'rgba(255,255,255,.75)', 0.5, -0.6);
 
-    pieEye(-7, -5, 7, 10); pieEye(10, -5, 7, 10);
-    curve(-18, -21, -9, -18, -1, -12, 4.5); curve(21, -21, 12, -18, 4, -12, 4.5);
-    // toothy sneer
-    outlinedPath(() => { ctx.moveTo(-13, 9); ctx.quadraticCurveTo(1, 13, 16, 7); ctx.quadraticCurveTo(3, 26, -13, 9); }, '#fff', 3);
-    curve(-9, 14, 2, 17, 12, 13, 2);
+    // the face stays upright, looking where it rolls (left)
+    ctx.scale(-1, 1);
+    pieEye(-7, -5, 7, 11); pieEye(11, -5, 7, 11);
+    curve(-19, -23, -9, -19, -1, -13, 4.5); curve(23, -23, 13, -19, 5, -13, 4.5);
+    outlinedPath(() => { ctx.moveTo(-13, 10); ctx.quadraticCurveTo(2, 14, 18, 8); ctx.quadraticCurveTo(4, 28, -13, 10); }, '#fff', 3);
+    curve(-9, 15, 2, 18, 13, 14, 2);
     ctx.restore();
   }
 
