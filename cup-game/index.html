@@ -39,15 +39,16 @@
     { name: 'برّاد', head: 'teapot', accent: '#2f9e5b', shorts: '#7b3fa0' },
   ];
 
-  const BALL_R = 22, BOSS_HP = 900, PHASES = 3;
-  // The most health the boss can lose per frame: with this, the fight lasts four minutes at the very least.
-  const BOSS_DPF = BOSS_HP / (240 * 60);
+  const BALL_R = 22, BOSS_HP = 450, PHASES = 3;
+  // The most health the boss can lose per frame: with this, the fight lasts two minutes at the very least.
+  const BOSS_DPF = BOSS_HP / (120 * 60);
   // powers each phase may use: every phase adds three new ones to the last
   const POWERS = [
     ['seeds', 'lunge', 'thorns'],
     ['seeds', 'lunge', 'thorns', 'rain', 'minions', 'beam'],
-    ['seeds', 'lunge', 'thorns', 'rain', 'minions', 'beam', 'ring', 'homing', 'quake'],
+    ['chase', 'seeds', 'slam', 'lunge', 'ring', 'chase', 'rain', 'slam', 'beam'], // mostly trunks
   ];
+  const BOSS_LIFT = [100, 108, 160]; // how high her head sits as she grows
   const WEAPONS = [{ name: 'رشاش', color: '#57c7ee' }, { name: 'منتشر', color: '#f0563a' }];
   let scene = 'select', choice = 0, frame = 0;
   let map, player, bullets, seeds, enemies, coins, boss, bossSpot, cam, safe, coinCount, hp, invuln;
@@ -195,17 +196,11 @@
     });
 
     if (!boss && p.x > bossSpot.x - 620) {
-      boss = { x: bossSpot.x, y: bossSpot.y + 170, rest: bossSpot.y - 100, floor: bossSpot.y + 22, hp: BOSS_HP * (PHASES - bossPhase + 1) / PHASES, t: 0, flash: 0, mode: 'idle', turn: 0, vines: [], phase: bossPhase, roar: 0, give: 0, beam: null, drops: [] };
+      boss = { x: bossSpot.x, y: bossSpot.y + 170, rest: bossSpot.y - BOSS_LIFT[bossPhase - 1], trunks: [], slam: null, floor: bossSpot.y + 22, hp: BOSS_HP * (PHASES - bossPhase + 1) / PHASES, t: 0, flash: 0, mode: 'idle', turn: 0, vines: [], phase: bossPhase, roar: 0, give: 0, beam: null, drops: [] };
     }
     if (boss) updateBoss(boss, p, hitsPlayer);
 
     seeds.forEach(d => {
-      if (d.homing && d.life > 120) { // homing seeds curve towards the hero for a while
-        const sp = Math.hypot(d.vx, d.vy), a = Math.atan2(player.y - 50 - d.y, player.x - d.x);
-        const nx = d.vx * 0.93 + Math.cos(a) * sp * 0.07, ny = d.vy * 0.93 + Math.sin(a) * sp * 0.07;
-        const m = Math.hypot(nx, ny) || 1;
-        d.vx = nx / m * sp; d.vy = ny / m * sp;
-      }
       d.x += d.vx; d.y += d.vy; d.life--;
       if (hitsPlayer(d.x, d.y, 8)) { hurt(); d.life = 0; }
     });
@@ -273,7 +268,8 @@
       seeds.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life, pink });
 
     if (b.roar > 0) { // transforming between phases: nothing can hurt it, and it cannot hurt you
-      if (--b.roar === 0) next('idle');
+      b.y += (b.rest - b.y) * 0.07;
+      if (--b.roar === 0) { b.y = b.rest; next('idle'); }
       bullets.forEach(shot => { if (Math.hypot(shot.x - b.x, shot.y - b.y) < 80) { shot.life = 0; spark(shot.x, shot.y, '#fff3d6'); } });
       return;
     }
@@ -285,13 +281,14 @@
         b.attack = b.fresh || powers[b.turn++ % powers.length];
         b.fresh = null;
         if (b.attack === 'minions' && enemies.filter(e => e.alive && e.minion).length) b.attack = 'seeds';
-        if (b.attack === 'lunge') b.aim = { x: Math.max(bossSpot.x - 340, Math.min(p.x, bossSpot.x)), y: bossSpot.y - 40 };
+        if (b.attack === 'lunge') b.aim = { x: Math.max(bossSpot.x - 340, Math.min(p.x, bossSpot.x)), y: bossSpot.y - [40, 45, 80][k] };
         if (b.attack === 'thorns') b.vines = (k < 2 ? [-150, 0, 150] : [-300, -150, 0, 150, 300]).map(d => ({ x: p.x + d, h: 0 }));
         if (b.attack === 'rain') b.drops = [-260, -130, 0, 130, 260].map(d => p.x + d + (Math.random() - 0.5) * 40);
         if (b.attack === 'beam') {
           b.beamLow = !b.beamLow; // low: jump over it. high: stay on the ground.
           b.beam = { y: b.floor - (b.beamLow ? 22 : 150), on: false };
         }
+        if (b.attack === 'slam') b.slam = { x: Math.min(p.x + 105, bossSpot.x - 70), len: 270, angle: 0 };
         next('tell');
       }
     } else if (b.mode === 'tell') {
@@ -326,20 +323,24 @@
       const body = b.beam.y > p.y - 108 && b.beam.y < p.y + 6; // does it cross the hero?
       if (p.x < b.x && body) hurt();
       if (b.t >= 18) { b.beam = null; next('idle'); }
-    } else if (b.attack === 'homing') {
-      if (b.t === 1) {
-        const a = Math.atan2(p.y - 50 - b.y, p.x - b.x);
-        [-0.35, 0, 0.35].forEach(d => seeds.push({ x: b.x - 20, y: b.y + 10, vx: Math.cos(a + d) * 3, vy: Math.sin(a + d) * 3, life: 260, pink: false, homing: true }));
+    } else if (b.attack === 'chase') {
+      // trunks burst out under the hero's feet one after another: keep moving
+      if (b.t % 30 === 1 && b.t < 90) b.trunks.push({ x: p.x, t: 0, h: 0 });
+      if (b.t >= 100) next('idle');
+    } else if (b.attack === 'slam') {
+      // a tall trunk rises beside the hero, then crashes down to the left
+      if (b.t < 14) b.slam.angle = (b.t / 14) ** 2 * Math.PI / 2;
+      else { if (b.t === 14) { shake = 16; Sound.play('pop'); } b.slam.angle = Math.PI / 2; }
+      if (b.t < 24) {
+        const tx = -Math.sin(b.slam.angle), ty = -Math.cos(b.slam.angle);
+        const touches = [20, 55, 90].some(up => {
+          const dx = p.x - b.slam.x, dy = p.y - up - (b.floor - 14);
+          const along = Math.max(0, Math.min(b.slam.len, dx * tx + dy * ty));
+          return Math.hypot(dx - tx * along, dy - ty * along) < 28;
+        });
+        if (touches) hurt();
       }
-      if (b.t >= 60) next('idle');
-    } else if (b.attack === 'quake') {
-      // a low shockwave runs along the ground from the boss: jump over it
-      if (b.t === 1) b.wave = { x: b.x - 40 };
-      if (b.wave) {
-        b.wave.x -= 7;
-        if (p.onGround && Math.abs(p.x - b.wave.x) < 22) hurt();
-      }
-      if (b.t >= 80) { b.wave = null; next('idle'); }
+      if (b.t >= 40) { b.slam = null; next('idle'); }
     } else { // ring: seeds in every direction, twice
       if (b.t === 1 || b.t === 30) {
         for (let i = 0; i < 10; i++) seed(b.x, b.y, i * Math.PI / 5 + (b.t === 1 ? 0 : 0.31), 2.8, i === 5);
@@ -347,9 +348,16 @@
       if (b.t >= 45) next('idle');
     }
 
+    b.trunks.forEach(t => { // crack in the ground, burst, sink back
+      t.t++;
+      t.h = 135 * Math.max(0, Math.min(1, (t.t - 36) / 6, (58 - t.t) / 8));
+      if (t.h > 30 && Math.abs(p.x - t.x) < 24 && p.y > b.floor - t.h + 12) hurt();
+    });
+    b.trunks = b.trunks.filter(t => t.t < 58);
+
     for (const shot of bullets) {
-      const head = Math.hypot(shot.x - b.x, shot.y - b.y) < 62 + k * 10;
-      const stem = shot.y > b.y && Math.abs(shot.x - b.x) < [16, 20, 24][k]; // as wide as each stem
+      const head = Math.hypot(shot.x - b.x, shot.y - b.y) < [62, 72, 100][k];
+      const stem = shot.y > b.y && Math.abs(shot.x - b.x) < [16, 22, 34][k]; // as wide as each stem
       if (shot.life > 0 && (head || stem)) {
         shot.life = 0; spark(shot.x, shot.y, shot.color);
         const damage = Math.min(shot.big ? 5 : 1, b.give);
@@ -357,26 +365,26 @@
         if (!shot.big) addCharge();
       }
     }
-    if (hitsPlayer(b.x, b.y, 48)) hurt();
+    if (hitsPlayer(b.x, b.y, [48, 52, 68][k])) hurt();
 
     if (b.hp <= 0) { b.hp = 0; scene = 'won'; shake = 30; saveBest(); Sound.play('win'); return; }
     if (b.phase < PHASES && b.hp <= BOSS_HP * (PHASES - b.phase) / PHASES) {
       b.phase++; bossPhase = b.phase; // losing from here on restarts at this phase
       b.hp = BOSS_HP * (PHASES - b.phase + 1) / PHASES;
-      b.roar = 90; b.x = bossSpot.x; b.y = b.rest; b.vines = []; b.drops = []; b.beam = null; b.wave = null;
-      b.fresh = [null, 'rain', 'homing'][b.phase - 1];
+      b.roar = 90; b.x = bossSpot.x; b.rest = bossSpot.y - BOSS_LIFT[b.phase - 1]; b.trunks = []; b.slam = null; b.vines = []; b.drops = []; b.beam = null;
+      b.fresh = [null, 'rain', 'chase'][b.phase - 1];
       seeds = []; hp = Math.min(3, hp + 1); shake = 20; Sound.play('win');
     }
   }
 
   // fastest win, remembered in this browser
   function bestTime() {
-    try { return Number(localStorage.getItem('cupBest5')) || 0; } catch (e) { return 0; }
+    try { return Number(localStorage.getItem('cupBest2m')) || 0; } catch (e) { return 0; }
   }
   function saveBest() {
     const old = bestTime();
     record = !checkpoint && (!old || time < old); // only full runs count
-    if (record) try { localStorage.setItem('cupBest5', String(time)); } catch (e) { /* private mode */ }
+    if (record) try { localStorage.setItem('cupBest2m', String(time)); } catch (e) { /* private mode */ }
   }
   const clock = frames => Math.floor(frames / 3600) + ':' + String(Math.floor(frames / 60) % 60).padStart(2, '0');
 
@@ -673,136 +681,105 @@
     }
   }
 
-  // One flower that evolves: each phase keeps everything it had and grows more.
-  const FORMS = ['الزهرة السعيدة', 'الزهرة المحاربة', 'ملكة الزهور'];
+  // A wooden trunk with thorns; (x, y) is where it leaves the ground.
+  function drawTrunk(x, y, angle, len, w, bend) {
+    if (len < 4) return;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+    for (let i = 1; i < 4; i++) {
+      const up = -len * i / 4.4, d = i % 2 ? 1 : -1, e = d * w * (0.5 - i * 0.07) + bend * i / 5;
+      outlinedPath(() => { ctx.moveTo(e, up - 8); ctx.lineTo(e + d * 15, up - 9); ctx.lineTo(e, up + 8); ctx.closePath(); }, '#e9d8a6', 3);
+    }
+    outlinedPath(() => {
+      ctx.moveTo(-w / 2, 4);
+      ctx.quadraticCurveTo(-w * 0.42 + bend, -len * 0.55, bend, -len);
+      ctx.quadraticCurveTo(w * 0.42 + bend, -len * 0.55, w / 2, 4);
+      ctx.closePath();
+    }, '#8a5a2f', 4.5);
+    curve(-w * 0.18, -4, -w * 0.12 + bend * 0.6, -len * 0.35, bend * 0.8, -len * 0.62, 3, '#5f3a1b');
+    curve(w * 0.16, -len * 0.08, w * 0.16 + bend * 0.5, -len * 0.25, w * 0.1 + bend * 0.6, -len * 0.42, 3, '#5f3a1b');
+    ctx.restore();
+  }
+
+  // One flower that evolves: happy, then angry and rooted, then a giant among living trunks.
+  const FORMS = ['الزهرة السعيدة', 'الزهرة الغاضبة', 'الزهرة المتوحشة'];
 
   function drawBoss(b) {
     // while evolving, flicker between the old form and the new one, faster and faster
     const evolving = b.roar > 0;
     const old = evolving && Math.sin((90 - b.roar) ** 2 * 0.012) > 0;
     const k = b.phase - 1 - (old ? 1 : 0);
-    const grow = [1, 1.12, 1.25][k];
-    const rootX = bossSpot.x - b.x, rootY = b.rest + 200 - b.y;
+    const grow = [1, 1.12, 1.5][k];
+    const rootX = bossSpot.x - b.x, rootY = b.floor + 78 - b.y, ground = b.floor - b.y;
     const bend = rootX + Math.sin(frame * 0.05) * 14, midY = rootY - 110;
     ctx.save();
     ctx.translate(b.x, b.y);
 
-    for (let i = 0; i < k * 2; i++) { // little sprouts cheer her on
-      const x = rootX + 80 + i * 38, hop = Math.abs(Math.sin(frame * 0.1 + i)) * 7, y = rootY - 82 - (i % 2) * 14 - hop;
-      curve(x, y, x + 4, y + 30, x, rootY - 74 + 6, 8); curve(x, y, x + 4, y + 30, x, rootY - 74 + 6, 4, '#4fa857');
-      for (let n = 0; n < 6; n++) oval(x + Math.cos(n * Math.PI / 3) * 13, y + Math.sin(n * Math.PI / 3) * 13, 7, 5, i % 2 ? '#f56cb4' : '#e8572f', 2.5, n * Math.PI / 3);
-      circle(x, y, 11, '#ffc93c', 3);
-      circle(x - 4, y - 2, 1.6, INK, 0.5); circle(x + 3, y - 2, 1.6, INK, 0.5); curve(x - 4, y + 3, x, y + 7, x + 4, y + 3, 2);
-    }
-    if (k === 2) [-1, 1].forEach(d => { // butterfly wings
-      const flap = 0.82 + Math.sin(frame * 0.12) * 0.18;
-      ctx.save(); ctx.scale(d * flap * grow, grow);
-      const wing = (fill, spots) => {
-        outlinedPath(() => {
-          ctx.moveTo(20, 0); ctx.bezierCurveTo(60, -130, 190, -150, 176, -50);
-          ctx.bezierCurveTo(172, -8, 110, 10, 62, 12);
-          ctx.bezierCurveTo(140, 14, 150, 76, 104, 82); ctx.bezierCurveTo(66, 84, 34, 44, 20, 0);
-        }, fill, 5);
-        spots.forEach(([x, y, r, c]) => circle(x, y, r, c, 3));
-      };
-      wing('#8a4fc4', [[138, -72, 19, '#f56cb4'], [138, -72, 8, '#ffd23f'], [104, -36, 9, '#57c7ee'], [104, 50, 11, '#f56cb4']]);
-      ctx.restore();
+    // third form: living trunks tower and sway behind her
+    if (k === 2) [[-105, 150, 40], [75, 215, 46], [140, 165, 42], [205, 235, 48]].forEach(([dx, len, w], i) => {
+      const sway = Math.sin(frame * 0.045 + i * 1.7);
+      drawTrunk(rootX + dx, ground, sway * 0.09, len * (evolving ? 1 - b.roar / 90 : 1), w, sway * 30);
     });
 
-    // stem: thicker each time, thorny from the second form, wrapped in a vine in the third
-    const thick = [12, 20, 28][k];
-    curve(0, 30, bend, midY, rootX, rootY, thick + 8); curve(0, 30, bend, midY, rootX, rootY, thick, '#3f8f46');
-    const along = t => [ // a point on that curve
-      2 * (1 - t) * t * bend + t * t * rootX,
-      (1 - t) * (1 - t) * 30 + 2 * (1 - t) * t * midY + t * t * rootY];
-    if (k >= 1) [0.45, 0.62, 0.8].forEach((t, i) => {
-      const [x, y] = along(t), d = i % 2 ? 1 : -1, e = x + d * thick / 2;
-      outlinedPath(() => { ctx.moveTo(e, y - 7); ctx.lineTo(e + d * 15, y - 3); ctx.lineTo(e, y + 7); ctx.closePath(); }, '#c9e265', 3);
+    // stem: a trunk of its own once she is angry
+    const thick = [12, 24, 46][k], bark = k ? '#8a5a2f' : '#3f8f46';
+    curve(0, 30, bend, midY, rootX, rootY, thick + 9); curve(0, 30, bend, midY, rootX, rootY, thick, bark);
+    if (k) curve(-thick * 0.15, 40, bend - thick * 0.15, midY, rootX - thick * 0.15, rootY, 3, '#5f3a1b');
+
+    // roots arching in and out of the ground, from the second form on
+    if (k) [[-1, 26, 74], [1, 26, 78], [-1, 78, 128], [1, 82, 138]].forEach(([d, from, to], i) => {
+      const a = rootX + d * from * (k === 2 ? 1.25 : 1), c = rootX + d * to * (k === 2 ? 1.25 : 1);
+      const top = ground - (i < 2 ? 62 : 44) * (k === 2 ? 1.3 : 1) - Math.sin(frame * 0.06 + i) * 4, w = (i < 2 ? 18 : 14) * (k === 2 ? 1.3 : 1);
+      curve(a, ground, (a + c) / 2, top, c, ground, w + 8); curve(a, ground, (a + c) / 2, top, c, ground, w, '#8a5a2f');
+      curve(a + d * 6, ground - 6, (a + c) / 2, top + 8, c - d * 8, ground - 6, 2.5, '#5f3a1b');
     });
-    if (k === 2) for (let t = 0.35; t < 0.95; t += 0.15) {
-      const [x, y] = along(t);
-      curve(x - 17, y + 6, x, y + 2, x + 17, y - 8, 9); curve(x - 17, y + 6, x, y + 2, x + 17, y - 8, 4, '#a7d46f');
-    }
-    oval(rootX - 28 * grow, rootY - 100, 28 * grow, 11 * grow, '#4fa857', 4, 0.5);
-    oval(rootX + 30 * grow, rootY - 88, 28 * grow, 11 * grow, '#4fa857', 4, -0.5);
+    else { oval(rootX - 28, rootY - 100, 28, 11, '#4fa857', 4, 0.5); oval(rootX + 30, rootY - 88, 28, 11, '#4fa857', 4, -0.5); }
 
     if (evolving) {
       ctx.translate(Math.sin(frame * 2.3) * 6, Math.cos(frame * 1.9) * 4);
       for (let i = 0; i < 12; i++) { // rays of light
-        const a = i * Math.PI / 6 + frame * 0.04;
-        curve(Math.cos(a) * 105, Math.sin(a) * 105, Math.cos(a) * 120, Math.sin(a) * 120, Math.cos(a) * 140, Math.sin(a) * 140, 7, '#fff3d6');
+        const a = i * Math.PI / 6 + frame * 0.04, r = 95 * grow;
+        curve(Math.cos(a) * r, Math.sin(a) * r, Math.cos(a) * (r + 15), Math.sin(a) * (r + 15), Math.cos(a) * (r + 35), Math.sin(a) * (r + 35), 7, '#fff3d6');
       }
     }
     if (b.mode === 'tell') ctx.translate(Math.sin(frame * 1.7) * 5, 0); // winding up
     ctx.scale(grow, grow);
 
-    if (k >= 1) [-1, 1].forEach(d => {
-      const lift = Math.sin(frame * 0.08 + d) * 6 - (b.mode === 'tell' ? 34 : 0);
-      const arm = [[d * 30, 46], [d * 82, 62], [d * 106, 26 + lift]];
-      hose(arm, 15, INK); hose(arm, 8, '#3f8f46');
-      oval(d * 62, 60, 20, 9, '#4fa857', 3.5, d * 0.5);
-      if (k === 2 && d === -1) { // sceptre
-        curve(-108, 66 + lift, -110, 10 + lift, -114, -48 + lift, 11); curve(-108, 66 + lift, -110, 10 + lift, -114, -48 + lift, 5, '#ffd23f');
-        for (let n = 0; n < 5; n++) oval(-114 + Math.cos(n * 1.257 + frame * 0.03) * 13, -56 + lift + Math.sin(n * 1.257 + frame * 0.03) * 13, 10, 7, '#f56cb4', 3, n * 1.257 + frame * 0.03);
-        circle(-114, -56 + lift, 8, '#57c7ee', 3);
-      }
-      if (k === 1) { // boxing glove
-        outlinedPath(() => ctx.roundRect(d * 106 - 11, 18 + lift, 22, 14, 4), '#fff3d6', 3.5);
-        oval(d * 106, 2 + lift, 21, 20, '#e23b2e', 4); oval(d * 90, 6 + lift, 8, 11, '#e23b2e', 3.5, d * 0.4);
-        curve(d * 106 + 4, -9 + lift, d * 106 + 12, -7 + lift, d * 106 + 13, 1 + lift, 3, '#ffb3a0');
-      } else { ctx.save(); ctx.translate(d * 107, 20 + lift); ctx.scale(d, 1); glove(0, 0, -Math.PI / 2); ctx.restore(); }
-    });
-
-    // petals: one ring, then two, then a third of flames
+    // petals: round and friendly, then a dark ring behind, then jagged spikes
     const glow = evolving && !old, turn = Math.sin(frame * 0.02) * 0.15;
-    if (k === 2) for (let i = 0; i < 12; i++) {
-      ctx.save(); ctx.rotate(i * Math.PI / 6 - turn);
-      const tip = 96 + Math.sin(frame * 0.15 + i * 2) * 5;
-      outlinedPath(() => { ctx.moveTo(56, -15); ctx.quadraticCurveTo(82, -14, tip, 0); ctx.quadraticCurveTo(82, 14, 56, 15); ctx.closePath(); }, glow ? '#fff' : '#ffb52e', 4);
+    if (k === 2) for (let i = 0; i < 14; i++) {
+      ctx.save(); ctx.rotate(i * Math.PI / 7 - turn);
+      const tip = 92 + Math.sin(frame * 0.15 + i * 2) * 4;
+      outlinedPath(() => { ctx.moveTo(52, -14); ctx.lineTo(tip, 0); ctx.lineTo(52, 14); ctx.closePath(); }, glow ? '#fff' : '#5e1a2e', 4);
       ctx.restore();
     }
     if (k >= 1) for (let i = 0; i < 10; i++) {
       const a = (i + 0.5) * Math.PI / 5 - turn;
-      oval(Math.cos(a) * 63, Math.sin(a) * 63, 25, 16, glow ? '#fff' : '#b8321f', 4, a);
+      oval(Math.cos(a) * 61, Math.sin(a) * 61, 24, 14, glow ? '#fff' : '#8f2418', 4, a);
     }
     for (let i = 0; i < 10; i++) {
       const a = i * Math.PI / 5 + turn;
-      oval(Math.cos(a) * 54, Math.sin(a) * 54, 24, 15, glow ? '#fff' : '#e8572f', 4, a);
+      oval(Math.cos(a) * 54, Math.sin(a) * 54, 24, 15, glow ? '#fff' : ['#e8572f', '#d63c22', '#c22a1c'][k], 4, a);
     }
-    circle(0, 0, 48, b.flash || glow ? '#fff' : '#ffc93c', 5);
+    circle(0, 0, 48, b.flash || glow ? '#fff' : ['#ffc93c', '#ffab2e', '#ff8a24'][k], 5);
 
-    // the same cheerful face throughout; cheeks puff up before it spits seeds
     pieEye(-17, -10, 11, 16); pieEye(13, -10, 11, 16);
-    if (k === 0) { curve(-29, -30, -17, -43, -6, -31, 4); curve(3, -31, 14, -43, 26, -30, 4); }
-    else { curve(-32, -36, -18, -34, -5, -26, 5 + k); curve(30, -36, 16, -34, 3, -26, 5 + k); } // determined
-    curve(-28, 14, 0, 42, 26, 14, 6);
-    const puff = b.attack === 'seeds' && b.mode !== 'idle' ? 2 : 1;
-    oval(-34, 8, 7 * puff, 4 * puff, '#ff8f6b', 0.5 * puff * puff); oval(32, 8, 7 * puff, 4 * puff, '#ff8f6b', 0.5 * puff * puff);
-
-    if (k === 1) { // warrior headband, tails in the wind
-      const w = Math.sin(frame * 0.12) * 7;
-      curve(44, -30, 66, -44 + w, 90, -34 + w, 15); curve(44, -30, 66, -44 + w, 90, -34 + w, 8, '#2f6fd6');
-      curve(44, -28, 62, -20 - w, 82, -8 - w, 15); curve(44, -28, 62, -20 - w, 82, -8 - w, 8, '#2f6fd6');
-      outlinedPath(() => { ctx.moveTo(-45, -26); ctx.quadraticCurveTo(0, -56, 45, -26); ctx.lineTo(38, -40); ctx.quadraticCurveTo(0, -74, -38, -40); ctx.closePath(); }, '#2f6fd6', 4);
-      circle(0, -54, 7, '#ffd23f', 3);
+    const spitting = b.attack === 'seeds' && b.mode !== 'idle';
+    if (k === 0) {
+      curve(-29, -30, -17, -43, -6, -31, 4); curve(3, -31, 14, -43, 26, -30, 4);
+      curve(-28, 14, 0, 42, 26, 14, 6);
+    } else { // angry: heavy brows over the eyes, gritted teeth
+      curve(-35, -33, -18, -26, -4, -15, 8); curve(32, -33, 15, -26, 1, -15, 8);
+      outlinedPath(() => { ctx.moveTo(-25, 31); ctx.quadraticCurveTo(-2, 6, 22, 31); ctx.quadraticCurveTo(-2, 25, -25, 31); ctx.closePath(); }, '#fffdf4', 5);
+      [-12, -2, 8].forEach(x => curve(x, 19 + Math.abs(x + 2) * 0.3, x, 23, x, 27, 2.5));
+      if (k === 2) { curve(-5, -36, -3, -31, -5, -26, 3); curve(3, -36, 1, -31, 3, -26, 3); } // furrowed
+      // steam
+      [-1, 1].forEach(d => {
+        const t = (frame * 0.03 + (d > 0 ? 0.5 : 0)) % 1;
+        ctx.globalAlpha = 1 - t; circle(d * (50 + t * 34), -44 - t * 34, 6 + t * 9, '#fff3d6', 3); ctx.globalAlpha = 1;
+      });
     }
-    if (k === 2) [-1, 1].forEach(d => { // lashes
-      const x = d < 0 ? -28 : 24;
-      curve(x, -16, x + d * 6, -20, x + d * 9, -26, 3); curve(x + d, -10, x + d * 7, -12, x + d * 12, -16, 3);
-    });
-    if (k === 2) { // and finally a crown
-      outlinedPath(() => {
-        ctx.moveTo(-30, -44); ctx.lineTo(-38, -82); ctx.lineTo(-17, -63); ctx.lineTo(0, -92);
-        ctx.lineTo(17, -63); ctx.lineTo(38, -82); ctx.lineTo(30, -44); ctx.quadraticCurveTo(0, -54, -30, -44);
-      }, '#ffd23f', 5);
-      circle(0, -64, 6, '#57c7ee', 3); circle(-38, -84, 5, '#f56cb4', 3); circle(38, -84, 5, '#f56cb4', 3); circle(0, -94, 5, '#f56cb4', 3);
-    }
-    if (k === 2) for (let i = 0; i < 5; i++) {
-      const a = i * Math.PI * 0.4 + frame * 0.025, x = Math.cos(a) * 128, y = Math.sin(a) * 40 - 20;
-      if (Math.sin(a) < -0.2 || Math.abs(x) < 62) continue; // behind her, or over her face
-      for (let n = 0; n < 5; n++) oval(x + Math.cos(n * 1.257) * 8, y + Math.sin(n * 1.257) * 8, 6, 4, '#fff3d6', 2.5, n * 1.257);
-      circle(x, y, 5, '#ffd23f', 2.5);
-    }
+    const puff = spitting ? 2 : 1;
+    oval(-34, 8, 7 * puff, 4 * puff, '#ff6f50', 0.5 * puff * puff); oval(32, 8, 7 * puff, 4 * puff, '#ff6f50', 0.5 * puff * puff);
     ctx.restore();
   }
 
@@ -825,9 +802,20 @@
         warn(cam.x + 40, b.beam.y);
       }
     }
-    if (b.mode === 'tell' && b.attack === 'quake') warn(b.x - 40, b.floor - 26);
-    if (b.wave) outlinedPath(() => ctx.roundRect(b.wave.x - 26, b.floor - 26, 52, 26, 12), '#e8572f', 4);
-    if (b.mode === 'tell' && b.attack === 'homing') warn(b.x - 20, b.y - 40);
+    b.trunks.forEach(t => {
+      if (t.t < 36) { // the ground cracks first
+        curve(t.x - 26, b.floor - 1, t.x - 8, b.floor - 9 - blink * 4, t.x, b.floor - 1, 5); curve(t.x, b.floor - 1, t.x + 10, b.floor - 9 - blink * 4, t.x + 26, b.floor - 1, 5);
+        warn(t.x, b.floor - 28);
+      } else drawTrunk(t.x, b.floor, 0, t.h, 40, 6);
+    });
+    if (b.slam) {
+      if (b.mode === 'tell') { // where it will land
+        ctx.fillStyle = blink ? 'rgba(232,87,47,.5)' : 'rgba(232,87,47,.25)';
+        ctx.fillRect(b.slam.x - b.slam.len, b.floor - 30, b.slam.len, 30);
+        warn(b.slam.x - b.slam.len / 2, b.floor - 52);
+        drawTrunk(b.slam.x, b.floor, Math.sin(frame * 0.5) * 0.04 + 0.08, b.slam.len * Math.min(1, b.t / 14), 44, 14);
+      } else drawTrunk(b.slam.x, b.floor - (b.t > 14 ? 14 : 14 * b.t / 14), -b.slam.angle, b.slam.len * Math.min(1, (40 - b.t) / 12), 44, 8);
+    }
     b.vines.forEach(v => {
       if (b.mode === 'tell') { warn(v.x, b.floor - 26); return; }
       if (v.h <= 0) return;
@@ -1124,7 +1112,7 @@
     outlinedPath(() => ctx.roundRect(-234, -159, 468, 318, 8), '#f6e7bf', 3);
     if (scene === 'won') {
       title('ضربة قاضية!', 0, -82, 64, '#f2c14e');
-      const marks = hp * 2 + Math.min(parries, 3) + (time < 60 * 60 * 6 ? 2 : 0);
+      const marks = hp * 2 + Math.min(parries, 3) + (time < 60 * 60 * 4 ? 2 : 0);
       const grade = marks >= 9 ? 'A' : marks >= 6 ? 'B' : 'C';
       const seconds = Math.floor(time / 60);
       label('الوقت: ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0'), 90, -22, 22);
