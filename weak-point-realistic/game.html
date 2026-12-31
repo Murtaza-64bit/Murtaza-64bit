@@ -294,7 +294,7 @@ function morph(real){const m=G.m,b=G.b;m.t+=real;b.t+=real*.3;const T=m.t;poStep
  if(T>(m.last?4.6:5)){if(m.last)win();else{G.mode='play';b.wait=.75;b.an=null;pose(b,'roar',.75);if(!POSE[b.img])act(b,'roar',.2,.35,.2);sfx.roar();b.inv=.3;b.grow=1;b.ty=b.hov;say(b.d.forms[b.ph],1.6);shake(12)}}
  return ts}
 function die(){G.mode='die';sfx.die();const p=G.p;spark(p.x,p.y-40,50,'#222',400);spark(p.x,p.y-40,20,'#fff',300);setTimeout(()=>G.mode==='die'&&UI.dead(),900)}
-function win(){G.mode='won';fanfare();const c=new Set(store.get('won',[]));c.add(G.bi);store.set('won',[...c]);store.set('cp',null);if(G.bi<7)store.set('stage',G.bi+1);else{store.set('stage',0);store.set('lvl',[])}UI.won()}
+function win(){G.mode='won';fanfare();const c=new Set(store.get('won',[]));c.add(G.bi);store.set('won',[...c]);store.set('cp',null);if(G.bi<7)store.set('stage',G.bi+1);else{store.set('stage',0);store.set('road2',[])}UI.won()}
 
 </script>
 <script>/*anim.js*/
@@ -833,12 +833,12 @@ function lvStep(dt){const L=G.lv,p=G.p;L.t=(L.t||0)+dt;for(const e of L.foe)foeS
  // آخر أرض آمنة: يعود إليها من يسقط
  const g=!p.air&&L.gr.find(g=>p.y===g.y&&p.x>g.x+50&&p.x<g.x+g.w-50);if(g&&p.inv<=0&&!L.trap.some(t=>t.k!=='bub'&&Math.abs(t.x-p.x)<(t.w||120)/2+60))L.safe={x:p.x,y:p.y};
  if(p.y>L.low+250){const s=L.safe;hurt(p.x);if(G.mode!=='play')return;Object.assign(p,{x:s.x,y:s.y,vx:0,vy:0,kb:0,dash:0,plunge:0,atk:0,air:0});p.inv=Math.max(p.inv,1.1);L.cx=clamp(p.x-560,0,L.w-W);fxa('dust',p.x,p.y+4,.7,.4)}
- const k=L.mark.findIndex((m,i)=>i>=L.at&&Math.abs(p.x-m.x)<90);if(k>=0){const m=L.mark[k];L.at=k+1;store.set('cp',[G.bi,L.at]);p.hp=p.max;sfx.ready();say('استراحة. عادت حياتك',1.8);G.fx.push({k:'halo',x:m.x,y:m.y-60,t:0,l:.6});spark(m.x,m.y-80,24,G.b.d.c,300,{g:-100})}
+ const k=L.mark.findIndex((m,i)=>i>=L.at&&Math.abs(p.x-m.x)<90);if(k>=0){const m=L.mark[k];L.at=k+1;store.set('cp',[G.bi,L.at]);p.hp=p.max;sfx.ready();say('تم الحفظ. عادت حياتك',1.8);G.fx.push({k:'halo',x:m.x,y:m.y-60,t:0,l:.6});spark(m.x,m.y-80,24,G.b.d.c,300,{g:-100})}
  const E=L.elite;if(E&&E.hp>0&&p.x>E.b+40){p.x=E.b+40;p.vx=0;if(!(G.msg&&G.msg.d>0))say('اهزم التابع المميز أولاً',1.4)}
  const D=L.door;if(Math.abs(p.x-D.x)<46&&!p.air){if(L.boss.hp<=0)lvDone();else if(!(G.msg&&G.msg.d>0))say('اهزم الحارس أولاً',1.2)}
  // لا مهرب من ساحة الحارس، ولا ازدحام بعيداً عنه
  L.cx+=(clamp(p.x-W/2+p.f*110,0,L.w-W)-L.cx)*Math.min(1,dt*4.2);L.cy+=(clamp(p.y-470,L.top-900,L.low-500)-L.cy)*Math.min(1,dt*4)}
-function lvDone(){sfx.ready();store.set('lvl',[...new Set([...store.get('lvl',[]),G.bi])]);clearKeys();UI.fight()}
+function lvDone(){sfx.ready();store.set('road2',[...new Set([...store.get('road2',[]),G.bi])]);clearKeys();UI.fight()}
 
 /* ---------- رسم الطريق ---------- */
 // ثلاث سطور من لوحة: إطارات العدو [سوداء حسب النوع، ومصغرة حسب الزعيم]
@@ -913,7 +913,7 @@ function renderLevel(){const L=G.lv,p=G.p,b=G.b,im=IM['bg_'+L.id];if(!L.decor)lv
  drawDoor(L);for(const t of L.things)if(vis(t.x-120,240))drawThing(t);
  for(const t of L.trap)if(t.k!=='pend'&&t.k!=='bub'&&vis(t.x-t.w,t.w*2))drawTrap(t);
  for(const g of L.gr)if(vis(g.x,g.w))drawGround(im,g);for(const q of G.plats)if(vis(q.x-q.w/2,q.w))drawPlat(im,q);
- for(const [mi,m] of L.mark.entries()){const k=mi<L.at?1:.35;glow(m.x,m.y-70,150,b.d.c,.5*k);X.fillStyle='#0b0814';X.fillRect(m.x-5,m.y-86,10,88);X.fillRect(m.x-18,m.y-92,36,9);X.globalAlpha=k;art('orb',m.x,m.y-112+Math.sin(G.t*2)*3,40,40);X.globalAlpha=1}
+ for(const [mi,m] of L.mark.entries()){const k=mi<L.at?1:.35;glow(m.x,m.y-70,150,b.d.c,.5*k);X.fillStyle='#0b0814';X.fillRect(m.x-5,m.y-86,10,88);X.fillRect(m.x-18,m.y-92,36,9);X.globalAlpha=k;art('orb',m.x,m.y-112+Math.sin(G.t*2)*3,40,40);X.globalAlpha=1;text(mi<L.at?'تم الحفظ':'مكان الحفظ',m.x,m.y-160,30,'#fff')}
  drawKeeper(L);for(const t of L.trap)if(t.k==='pend'&&vis(t.x-380,760))drawTrap(t);
  for(const e of L.foe)if(vis(e.x-150,300))drawFoe(e);
  for(const h of L.hearts){const y=h.y+Math.sin(G.t*3+h.x)*6;glow(h.x,y,70,'#ff2a4a',.6);X.save();X.translate(h.x,y);X.rotate(.785);X.fillStyle='#1a1626';X.fillRect(-15,-15,30,30);X.fillStyle='#eef1ff';X.fillRect(-12,-12,24,24);X.fillStyle='#ff2a4a';X.fillRect(-6,-6,12,12);X.restore()}
@@ -1153,9 +1153,9 @@ let from='title';
 const UI={
  show(h,c=''){if(c!=='talk'){Talk.stop();scr.style.backgroundImage=''}scr.innerHTML=h;scr.className=c;scr.hidden=false;document.body.classList.toggle('playing',false);scr.querySelector('button.main')?.focus({preventScroll:true})},
  hide(){Talk.stop();scr.style.backgroundImage='';scr.hidden=true;scr.innerHTML='';document.body.classList.add('playing')},
- title(){G.mode='title';UI.show(`<div class="t"><h1>نقطة ضعف</h1><p>ثمانية عمالقة، وسيف واحد مشقوق.</p><div class="row">${btn('start',store.get('stage',0)||store.get('cp',null)||store.get('lvl',[]).length?'أكمل الطريق':'العب','main')}</div><div class="row">${opts()}</div></div>`,'title')},
+ title(){G.mode='title';UI.show(`<div class="t"><h1>نقطة ضعف</h1><p>ثمانية عمالقة، وسيف واحد مشقوق.</p><div class="row">${btn('start',store.get('stage',0)||store.get('cp',null)||store.get('road2',[]).length?'أكمل الطريق':'العب','main')}</div><div class="row">${opts()}</div></div>`,'title')},
  // سلسلة واحدة: طريق ثم زعيم ثم الطريق التالي، ويُستأنف من حيث توقفت
- play(){const i=store.get('stage',0),cp=store.get('cp',null);G.bi=i;if(store.get('lvl',[]).includes(i))return UI.fight();if(cp&&cp[0]===i)return lvStart(i,cp[1]);if(!i)return UI.intro();UI.meet(i)},
+ play(){const i=store.get('stage',0),cp=store.get('cp',null);G.bi=i;if(store.get('road2',[]).includes(i))return UI.fight();if(cp&&cp[0]===i)return lvStart(i,cp[1]);if(!i)return UI.intro();UI.meet(i)},
  intro(){G.mode='intro';Talk.play(PROLOGUE,null,()=>UI.meet(0))},
  // الحوار يظهر أول مرة وحده، وبعدها يبقى زراً لمن يريد إعادته
  fight(){const id=BOSSES[G.bi].id,seen=store.get('seen',[]);if(seen.includes(id))return start(G.bi);UI.pre()},
