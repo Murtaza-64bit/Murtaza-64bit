@@ -66,6 +66,7 @@ const giant = createGiant(stage.scene, {
 });
 game.player = walker.position;
 game.giant = giant;
+game.hurt = hurtKnight; // for tests in the browser
 
 // ---- Camera: behind the swordsman, as seen from the giant ---------------------------------------------------------
 let cameraAngle = 0;
