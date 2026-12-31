@@ -115,16 +115,19 @@ function resolveSlash(big) {
     if (d < GIANT_REACH) {
       if (giant.exposed && weakDistance < WEAK_REACH) {
         giant.hurt(12);
+        freeze(0.18);
+        shake.add(1);
         hud.note("نقطة الضعف! ضربة كبرى");
         bursts.burst(weak, { colors: ["#ff3046", "#fff"], count: 40, speed: 6 });
         sound.play("pickup", { pitch: 0.7 });
       } else {
         giant.hurt(4);
-        bursts.burst(b, { colors: ["#fff", "#c9a7ff"], count: 24 });
+        bursts.burst(b, { colors: ["#fff", "#c9a7ff"], count: 36, speed: 6 });
         giant.flash();
+        freeze(0.1);
         sound.play("hit", { loud: 1.2 });
       }
-      shake.add(0.5);
+      shake.add(0.8);
     }
     setPips(0);
     return;
@@ -133,8 +136,10 @@ function resolveSlash(big) {
     const onWeak = giant.exposed && weakDistance < WEAK_REACH;
     giant.hurt(onWeak ? 3 : 1);
     giant.flash();
-    // A spark where the blade meets the giant's side.
-    bursts.burst({ x: (p.x + b.x) / 2, y: 1.6, z: (p.z + b.z) / 2 }, { colors: ["#fff3b0", "#ffd166"], count: 10, speed: 3, life: 0.35 });
+    freeze(onWeak ? 0.12 : 0.07);
+    shake.add(onWeak ? 0.6 : 0.3);
+    // Sparks where the blade meets the giant's side.
+    bursts.burst({ x: (p.x + b.x) / 2, y: 1.6, z: (p.z + b.z) / 2 }, { colors: ["#fff3b0", "#ffd166", "#ff8a3d"], count: 22, speed: 5, life: 0.45 });
     if (onWeak) {
       bursts.burst(weak, { colors: ["#ff3046", "#ffd0d6"], count: 18 });
       hud.note("نقطة الضعف!", 0.8);
@@ -168,12 +173,15 @@ async function finish(won) {
 }
 
 // ---- Loop --------------------------------------------------------------------------------------------------------------
-let swingHit = false, mouseAttack = false;
+let swingHit = false, mouseAttack = false, hitStop = 0;
+// A brief freeze when a blow lands, so that the hit reads as a hit.
+const freeze = seconds => { hitStop = Math.max(hitStop, seconds); };
 // A left click on the scene is a slash too, the same as E.
 stage.canvas.addEventListener("pointerdown", e => { if (e.pointerType === "mouse" && e.button === 0) mouseAttack = true; });
 stage.onStep(dt => {
   input.update();
   if (game.phase !== "play") return;
+  if (hitStop > 0) { hitStop -= dt; return; }
   game.time += dt;
   game.invulnerable = Math.max(0, game.invulnerable - dt);
   game.dodge = Math.max(0, game.dodge - dt);
