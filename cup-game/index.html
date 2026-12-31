@@ -127,7 +127,7 @@
     const move = (input.down('ArrowRight', 'KeyD') ? 1 : 0) - (input.down('ArrowLeft', 'KeyA') ? 1 : 0);
     const jumped = input.hit('Space'); // up is for aiming
     p.dashCd = Math.max(0, p.dashCd - 1);
-    if (input.hit('ShiftLeft', 'ShiftRight', 'KeyK') && p.dashCd === 0) { p.dash = 11; p.dashCd = 42; Sound.play('dash'); }
+    if (input.hit('ShiftLeft', 'ShiftRight', 'KeyK') && p.dashCd === 0) { p.dash = 14; p.dashCd = 42; Sound.play('dash'); }
     if (p.dash > 0) {
       p.dash--; p.vx = p.face * 11; p.vy = 0; p.wall = 0; p.lock = 0;
       Engine.moveBody(p, map);
@@ -230,16 +230,16 @@
     const muzzle = () => spark(p.x + p.face * 10 + Math.cos(p.aim) * p.face * 48, p.y - 68 + Math.sin(p.aim) * 48, color);
 
     if (input.down('KeyX', 'KeyJ', 'KeyZ') && p.shootCd === 0 && !p.wall) {
-      if (weapon === 0) { fire(p.aim, 12, { life: 55 }); p.shootCd = 9; }
-      else { [-0.26, 0, 0.26].forEach(a => fire(p.aim + a, 10, { life: 20 })); p.shootCd = 17; } // strong but short
+      if (weapon === 0) { fire(p.aim, 12, { life: 66 }); p.shootCd = 9; }
+      else { [-0.26, 0, 0.26].forEach(a => fire(p.aim + a, 10, { life: 25 })); p.shootCd = 17; } // strong but short
       p.shootAnim = 12;
       muzzle();
       Sound.play('shoot');
     }
     if (input.hit('KeyC', 'KeyV') && cards > 0) {
       cards--;
-      if (weapon === 0) fire(p.aim, 13, { life: 70, big: true });
-      else for (let i = 0; i < 8; i++) fire(i * Math.PI / 4, 9, { life: 34, big: true });
+      if (weapon === 0) fire(p.aim, 13, { life: 80, big: true });
+      else for (let i = 0; i < 8; i++) fire(i * Math.PI / 4, 9, { life: 41, big: true });
       p.shootAnim = 20;
       muzzle();
       shake = 9;
