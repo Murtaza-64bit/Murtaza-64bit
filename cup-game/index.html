@@ -12,9 +12,11 @@
 </head>
 <body>
 <canvas id="c" width="960" height="540"></canvas>
-<div class="hint">← → أو A D للحركة · مسافة / W للقفز · X أو J للإطلاق · 1 2 3 لاختيار الشخصية</div>
+<div class="hint">← → أو A D للحركة · مسافة / W للقفز · X للإطلاق · Shift للاندفاع · C للطلقة الخاصة · اقفز ثانيةً على الوردي للصدّ · M للصوت</div>
 <script src="engine.js"></script>
 <script src="map.js"></script>
+<script src="audio.js"></script>
+<script src="film.js"></script>
 <script>
 (() => {
   const canvas = document.getElementById('c');
@@ -40,14 +42,15 @@
   const BALL_R = 22, BOSS_HP = 25;
   let scene = 'select', choice = 0, frame = 0;
   let map, player, bullets, seeds, enemies, coins, boss, bossSpot, cam, safe, coinCount, hp, invuln;
+  let intro, time, parries, cards, charge, progress;
 
   function start() {
     map = Engine.createTileMap(LEVEL, TILE);
     const spawn = map.take('H')[0];
     const floor = spot => spot.y + TILE / 2;
-    player = { hero: HEROES[choice], x: spawn.x, y: floor(spawn), w: 34, h: 92, vx: 0, vy: 0, onGround: true, face: 1, t: 0, shootCd: 0, shootAnim: 0 };
-    enemies = map.take('B').map(spot => (
-      { x: spot.x, y: floor(spot), w: BALL_R * 2, h: BALL_R * 2, vx: 0, vy: 0, dir: -1, angle: 0, awake: false, alive: true }
+    player = { hero: HEROES[choice], x: spawn.x, y: floor(spawn), w: 34, h: 92, vx: 0, vy: 0, onGround: true, face: 1, t: 0, shootCd: 0, shootAnim: 0, dash: 0, dashCd: 0 };
+    enemies = map.take('B').map((spot, i) => (
+      { pink: i % 2 === 1, x: spot.x, y: floor(spot), w: BALL_R * 2, h: BALL_R * 2, vx: 0, vy: 0, dir: -1, angle: 0, awake: false, alive: true }
     ));
     coins = map.take('o');
     bossSpot = map.take('F')[0];
@@ -55,16 +58,23 @@
     cam = { x: 0 };
     bullets = []; seeds = []; boss = null;
     coinCount = 0; hp = 3; invuln = 0; scene = 'play';
+    intro = 110; time = 0; parries = 0; cards = 0; charge = 0; progress = 0;
   }
 
   function hurt() {
     if (invuln > 0) return;
     hp--; invuln = 90;
+    Sound.play('hurt');
     if (hp <= 0) scene = 'over';
   }
 
+  function addCard() { cards = Math.min(5, cards + 1); }
+  // six hits fill one super card
+  function addCharge() { if (++charge >= 6) { charge = 0; addCard(); } }
+
   function update() {
     frame++;
+    if (input.hit('KeyM')) Sound.toggle();
     if (scene === 'select') {
       if (input.hit('ArrowLeft', 'KeyA')) choice = (choice + HEROES.length - 1) % HEROES.length;
       if (input.hit('ArrowRight', 'KeyD')) choice = (choice + 1) % HEROES.length;
@@ -73,6 +83,8 @@
     } else if (scene === 'play') {
       play();
     } else if (input.hit('Enter', 'NumpadEnter')) {
+      start(); // try again with the same hero
+    } else if (input.hit('Escape', 'Backspace')) {
       scene = 'select';
     }
     input.endStep();
@@ -80,11 +92,20 @@
 
   function play() {
     const p = player;
+    if (intro > 0) { intro--; Engine.followCamera(cam, p, W, map.width); return; }
+    time++;
     const move = (input.down('ArrowRight', 'KeyD') ? 1 : 0) - (input.down('ArrowLeft', 'KeyA') ? 1 : 0);
     p.vx = move * 4.2;
     if (move) p.face = move;
-    if (input.hit('Space', 'KeyW', 'ArrowUp') && p.onGround) p.vy = -12.5;
-    p.vy = Math.min(p.vy + 0.65, 14);
+
+    const jumped = input.hit('Space', 'KeyW', 'ArrowUp');
+    if (jumped && p.onGround) { p.vy = -12.5; Sound.play('jump'); }
+    else if (jumped) parry(p);
+
+    p.dashCd = Math.max(0, p.dashCd - 1);
+    if (input.hit('ShiftLeft', 'ShiftRight', 'KeyK') && p.dashCd === 0) { p.dash = 11; p.dashCd = 42; Sound.play('dash'); }
+    if (p.dash > 0) { p.dash--; p.vx = p.face * 11; p.vy = 0; }
+    else p.vy = Math.min(p.vy + 0.65, 14);
     Engine.moveBody(p, map);
     Engine.followCamera(cam, p, W, map.width);
 
@@ -102,6 +123,13 @@
       bullets.push({ x: p.x + p.face * 46, y: p.y - 66, vx: p.face * 11, life: 60 });
       p.shootCd = 13;
       p.shootAnim = 12;
+      Sound.play('shoot');
+    }
+    if (input.hit('KeyC', 'KeyV') && cards > 0) {
+      cards--;
+      bullets.push({ x: p.x + p.face * 56, y: p.y - 66, vx: p.face * 13, life: 70, big: true });
+      p.shootAnim = 20;
+      Sound.play('ex');
     }
     bullets.forEach(b => { b.x += b.vx; b.life--; if (map.solidAt(b.x, b.y)) b.life = 0; });
 
@@ -110,6 +138,7 @@
     coins = coins.filter(c => {
       if (!hitsPlayer(c.x, c.y, 8)) return true;
       coinCount++;
+      Sound.play('coin');
       return false;
     });
 
@@ -126,7 +155,9 @@
       for (const b of bullets) {
         // shots fly at chest height, so allow for a ball lower than that
         if (b.life > 0 && Math.abs(b.x - en.x) < BALL_R + 6 && b.y > cy - BALL_R - 30 && b.y < en.y) {
-          en.alive = false; b.life = 0;
+          en.alive = false;
+          if (!b.big) { b.life = 0; addCharge(); } // the special shot flies on through
+          Sound.play('pop');
           break;
         }
       }
@@ -139,17 +170,22 @@
       boss.flash = Math.max(0, boss.flash - 1);
       if (boss.y > boss.rest) boss.y -= 4; // rises out of the ground, harmless until up
       else {
-        if (boss.t % 80 === 0) {
+        const rage = boss.hp <= BOSS_HP / 2; // second phase: faster, three at a time
+        if (boss.t % (rage ? 62 : 80) === 0) {
           const a = Math.atan2(p.y - 50 - boss.y, p.x - boss.x);
-          seeds.push({ x: boss.x - 20, y: boss.y + 10, vx: Math.cos(a) * 4.5, vy: Math.sin(a) * 4.5, life: 200 });
+          const volley = boss.shots = (boss.shots || 0) + 1;
+          (rage ? [-0.3, 0, 0.3] : [0]).forEach(spread => seeds.push({
+            x: boss.x - 20, y: boss.y + 10, vx: Math.cos(a + spread) * 4.5, vy: Math.sin(a + spread) * 4.5,
+            life: 200, pink: volley % 3 === 0 && spread === 0,
+          }));
         }
         for (const b of bullets) {
           const head = Math.hypot(b.x - boss.x, b.y - boss.y) < 62;
           const stem = b.y > boss.y && Math.abs(b.x - boss.x) < 16;
-          if (b.life > 0 && (head || stem)) { b.life = 0; boss.hp--; boss.flash = 6; }
+          if (b.life > 0 && (head || stem)) { b.life = 0; boss.hp -= b.big ? 5 : 1; boss.flash = 6; if (!b.big) addCharge(); }
         }
         if (hitsPlayer(boss.x, boss.y, 55)) hurt();
-        if (boss.hp <= 0) scene = 'won';
+        if (boss.hp <= 0) { boss.hp = 0; scene = 'won'; Sound.play('win'); }
       }
     }
 
@@ -161,6 +197,22 @@
     bullets = bullets.filter(b => b.life > 0);
 
     if (invuln > 0) invuln--;
+    progress = Math.max(progress, Math.min(1, p.x / bossSpot.x));
+  }
+
+  // Jump again in mid-air next to something pink to slap it away and bounce.
+  function parry(p) {
+    const near = (x, y) => Math.hypot(p.x - x, p.y - 45 - y) < 90;
+    const seed = seeds.find(d => d.pink && near(d.x, d.y));
+    const ball = enemies.find(e => e.pink && e.alive && near(e.x, e.y - BALL_R));
+    if (!seed && !ball) return;
+    if (seed) seed.life = 0;
+    if (ball) ball.alive = false;
+    p.vy = -11.5;
+    invuln = Math.max(invuln, 24);
+    parries++;
+    addCard();
+    Sound.play('parry');
   }
 
   // ---------- Cuphead-style drawing helpers ----------
@@ -269,7 +321,8 @@
   // A hero with its feet at (0,0) in local space.
   function drawHero(p) {
     const moving = Math.abs(p.vx) > 0.1 && p.onGround;
-    const s = moving ? Math.sin(p.t) : 0;
+    const pose = Math.round(p.t / (Math.PI / 4)) * (Math.PI / 4); // held poses, like drawn animation
+    const s = moving ? Math.sin(pose) : 0;
     const bob = !moving && p.onGround ? Math.sin(frame * 0.08) * 2 : 0;
     const shooting = p.shootAnim > 0;
 
@@ -282,7 +335,7 @@
     [false, true].forEach(front => {
       const ph = front ? s : -s;
       const thigh = !p.onGround ? (front ? 0.9 : -0.4) : ph * 0.8 + (moving ? 0 : front ? 0.12 : -0.12);
-      const shin = thigh - (!p.onGround ? 1.1 : moving ? 0.3 * (1 + Math.cos(p.t + (front ? 0 : Math.PI))) : 0);
+      const shin = thigh - (!p.onGround ? 1.1 : moving ? 0.3 * (1 + Math.cos(pose + (front ? 0 : Math.PI))) : 0);
       const hipX = front ? 8 : -8;
       const knee = [hipX + Math.sin(thigh) * 20, HIP + Math.cos(thigh) * 20];
       const foot = [knee[0] + Math.sin(shin) * 19, knee[1] + Math.cos(shin) * 19];
@@ -338,7 +391,8 @@
     }
 
     const g = ctx.createRadialGradient(-10, -12, 3, 0, 0, R + 4);
-    g.addColorStop(0, '#ff8a70'); g.addColorStop(0.55, '#d93a2b'); g.addColorStop(1, '#8f1c17');
+    const tone = en.pink ? ['#ffd0ea', '#f56cb4', '#b52f7c'] : ['#ff8a70', '#d93a2b', '#8f1c17'];
+    g.addColorStop(0, tone[0]); g.addColorStop(0.55, tone[1]); g.addColorStop(1, tone[2]);
     circle(0, 0, R, g, 5);
     // the stripes and stars spin with the ball
     ctx.save();
@@ -381,6 +435,7 @@
   function drawBullet(b) {
     ctx.save();
     ctx.translate(b.x, b.y);
+    if (b.big) ctx.scale(2.6, 2.2);
     outlinedPath(() => ctx.arc(0, 0, 7, 0, Math.PI * 2), '#fff3a0', 3);
     ctx.fillStyle = '#ffb703';
     ctx.beginPath(); ctx.arc(0, 0, 3, 0, Math.PI * 2); ctx.fill();
@@ -388,18 +443,31 @@
   }
 
   function drawBackground(camX) {
-    const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#f6e7bf');
-    g.addColorStop(1, '#e9cf93');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = 'rgba(120,90,40,0.06)';
-    for (let i = 0; i < 300; i++) ctx.fillRect((i * 97) % W, (i * 53) % H, 2, 2);
-    // far hills and clouds scroll slower than the level
-    for (let i = 0; i < 12; i++) oval(i * 330 - camX * 0.35, 470, 200, 110 + (i % 3) * 35, '#cdbb78', 3);
-    for (let i = 0; i < 10; i++) {
-      const x = i * 370 + 120 - camX * 0.2, y = 90 + (i % 3) * 40;
-      [[-28, 6, 22], [28, 6, 22], [0, -4, 30]].forEach(([dx, dy, r]) => circle(x + dx, y + dy, r, '#fff8e1', 3));
+    Film.background(ctx, camX);
+    for (let i = 0; i < 6; i++) {
+      const x = ((i * 390 + 120 - camX * 0.22 + frame * 0.15) % 2340 + 2340) % 2340 - 150;
+      const y = 80 + (i % 3) * 38 + Math.sin(frame * 0.02 + i) * 6;
+      [[-30, 8, 23], [30, 8, 23], [0, -3, 33]].forEach(([dx, dy, r]) => circle(x + dx, y + dy, r, '#fff6dc', 3));
+      ctx.fillStyle = '#fff6dc'; ctx.fillRect(x - 32, y - 2, 64, 30);
+      // dozing face
+      curve(x - 16, y + 3, x - 10, y + 8, x - 4, y + 3, 2.5);
+      curve(x + 4, y + 3, x + 10, y + 8, x + 16, y + 3, 2.5);
+      curve(x - 8, y + 15, x, y + 22, x + 8, y + 15, 2.5);
+    }
+  }
+
+  // Little flowers that bounce to the music, planted along the ground.
+  function drawDecor() {
+    const s = map.size;
+    for (let c = Math.floor(cam.x / s); c < (cam.x + W) / s + 1; c++) {
+      let r = 0;
+      while (r < map.rows && map.at(c, r) !== '#') r++;
+      if (r === map.rows || c % 5 !== 3 || map.at(c, r - 1) !== '.') continue;
+      const x = c * s + 20, y = r * s, hop = Math.abs(Math.sin(frame * 0.08 + c)) * 5;
+      curve(x, y, x - 8, y - 14, x, y - 26 - hop, 6);
+      curve(x, y, x - 8, y - 14, x, y - 26 - hop, 2.5, '#4f8a4a');
+      [0, 1, 2, 3, 4].forEach(i => circle(x + Math.cos(i * 1.257) * 8, y - 28 - hop + Math.sin(i * 1.257) * 8, 6, '#fff6dc', 2));
+      circle(x, y - 28 - hop, 6, '#f2b63c', 2);
     }
   }
 
@@ -464,14 +532,14 @@
 
   function drawHUD() {
     label('العملات: ' + coinCount, 80, 34, 22);
-    for (let i = 0; i < 3; i++) {
-      const hx = 30 + i * 30, hy = 56;
-      ctx.beginPath();
-      ctx.moveTo(hx, hy + 6);
-      ctx.bezierCurveTo(hx - 12, hy - 6, hx - 2, hy - 12, hx, hy - 4);
-      ctx.bezierCurveTo(hx + 2, hy - 12, hx + 12, hy - 6, hx, hy + 6);
-      ctx.fillStyle = i < hp ? '#e63946' : '#bbb';
-      ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.stroke();
+    const low = hp === 1 && Math.floor(frame / 12) % 2;
+    outlinedPath(() => ctx.roundRect(18, H - 52, 86, 34, 8), low ? '#fff3d6' : hp === 1 ? '#e8572f' : '#f2c14e', 4);
+    label('HP. ' + Math.max(0, hp), 61, H - 27, 22);
+    for (let i = 0; i < 5; i++) {
+      const x = 118 + i * 26, full = i < cards;
+      outlinedPath(() => ctx.roundRect(x, H - (full ? 60 : 52), 21, 32, 4), full ? '#f56cb4' : '#cbbd9a', 3);
+      if (full) circle(x + 10.5, H - 44, 5, '#fff3d6', 2);
+      else if (i === cards && charge) { ctx.fillStyle = '#f56cb4'; ctx.fillRect(x + 3, H - 23 - charge * 4.4, 15, charge * 4.4); }
     }
     if (boss) {
       outlinedPath(() => ctx.rect(250, 18, 300, 18), '#fff3d6', 3);
@@ -482,7 +550,7 @@
   }
 
   function drawSelect() {
-    label('اختر شخصيتك', W / 2, 90, 46);
+    title('اختر شخصيتك', W / 2, 92, 56, '#f2c14e');
     HEROES.forEach((hero, i) => {
       const x = 240 + i * 240;
       outlinedPath(() => ctx.roundRect(x - 100, 130, 200, 310, 18), i === choice ? '#fff8e1' : '#efdcab', i === choice ? 8 : 3);
@@ -501,22 +569,79 @@
     ctx.save();
     ctx.translate(-Math.round(cam.x), 0);
     if (boss) drawBoss(boss);
+    drawDecor();
     drawTiles();
     coins.forEach(drawCoin);
     enemies.forEach(en => { if (en.alive) drawBall(en); });
-    seeds.forEach(d => circle(d.x, d.y, 9, '#6b3b1d'));
+    seeds.forEach(d => {
+      circle(d.x, d.y, d.pink ? 12 : 9, d.pink ? '#f56cb4' : '#6b3b1d');
+      circle(d.x - 3, d.y - 3, 2.5, '#fff', 0.5);
+    });
     bullets.forEach(drawBullet);
+    // dash leaves a ghost trail
+    if (player.dash > 0) {
+      ctx.globalAlpha = 0.3;
+      drawHero({ ...player, x: player.x - player.face * 34 });
+      ctx.globalAlpha = 1;
+    }
     if (!(invuln > 0 && Math.floor(frame / 4) % 2 === 0)) drawHero(player);
     ctx.restore();
     drawHUD();
     drawMinimap();
+    drawIntro();
+    if (scene === 'over' || scene === 'won') drawEndCard();
+  }
 
-    if (scene === 'over' || scene === 'won') {
-      ctx.fillStyle = 'rgba(20,17,15,0.6)';
-      ctx.fillRect(0, 0, W, H);
-      label(scene === 'won' ? 'فزت!' : 'انتهت اللعبة', W / 2, H / 2 - 10, 52, '#fff3d6');
-      label('اضغط Enter لاختيار شخصية · العملات: ' + coinCount, W / 2, H / 2 + 34, 22, '#fff3d6');
+  // Lettering with a thick ink edge, like a title card.
+  function title(text, x, y, size, fill) {
+    ctx.font = '900 ' + size + 'px serif';
+    ctx.textAlign = 'center'; ctx.direction = 'rtl'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = INK; ctx.lineWidth = size / 6;
+    ctx.strokeText(text, x, y);
+    ctx.fillStyle = fill; ctx.fillText(text, x, y);
+  }
+
+  function drawIntro() {
+    if (scene !== 'play') return;
+    const open = (110 - intro) / 45;
+    if (open < 1) { // iris opening, the classic way into a scene
+      ctx.beginPath();
+      ctx.rect(0, 0, W, H);
+      ctx.arc(player.x - cam.x, player.y - 60, open * W, 0, Math.PI * 2);
+      ctx.fillStyle = INK; ctx.fill('evenodd');
     }
+    if (intro > 45) title('جاهز؟', W / 2, H / 2, 96, '#fff3d6');
+    else if (intro > 0 || time < 30) title('انطلق!', W / 2, H / 2, 120 + Math.sin(frame * 0.5) * 6, '#f2c14e');
+  }
+
+  function drawEndCard() {
+    ctx.fillStyle = 'rgba(20,17,15,0.55)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    ctx.translate(W / 2, H / 2);
+    ctx.rotate(-0.025);
+    outlinedPath(() => ctx.roundRect(-250, -175, 500, 350, 14), '#efdcab', 7);
+    outlinedPath(() => ctx.roundRect(-234, -159, 468, 318, 8), '#f6e7bf', 3);
+    if (scene === 'won') {
+      title('ضربة قاضية!', 0, -82, 64, '#f2c14e');
+      const marks = hp * 2 + Math.min(parries, 3) + (time < 60 * 90 ? 2 : 0);
+      const grade = marks >= 9 ? 'A' : marks >= 6 ? 'B' : 'C';
+      const seconds = Math.floor(time / 60);
+      label('الوقت: ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0'), 90, -22, 22);
+      label('الصحة: ' + hp + ' / 3', 90, 14, 22);
+      label('الصدّات: ' + parries, 90, 50, 22);
+      label('العملات: ' + coinCount, 90, 86, 22);
+      title(grade, -120, 55, 110, '#e8572f');
+    } else {
+      title('خسرت!', 0, -82, 68, '#e8572f');
+      label('كنت قريباً.. حاول مرة أخرى', 0, -30, 24);
+      // how far through the level you got
+      outlinedPath(() => ctx.rect(-180, 32, 360, 8), '#cbbd9a', 3);
+      outlinedPath(() => ctx.arc(180 - progress * 360, 36, 15, 0, Math.PI * 2), player.hero.accent, 4);
+      circle(-180, 36, 12, '#ffc93c', 4);
+    }
+    label('Enter للإعادة · Esc لاختيار شخصية', 0, 132, 20);
+    ctx.restore();
   }
 
   canvas.addEventListener('pointerdown', e => {
@@ -527,7 +652,7 @@
     if (i >= 0) { choice = i; start(); }
   });
 
-  Engine.createLoop(update, render);
+  Engine.createLoop(update, () => { render(); Film.overlay(ctx, frame); });
 })();
 </script>
 </body>
