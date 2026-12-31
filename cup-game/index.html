@@ -230,18 +230,13 @@
     ctx.fill();
   }
 
-  function grin(x, y, open) {
-    if (open) {
-      outlinedPath(() => { ctx.moveTo(x - 10, y); ctx.quadraticCurveTo(x, y + 18, x + 12, y - 1); ctx.quadraticCurveTo(x, y + 4, x - 10, y); }, '#5b1414', 3);
-      oval(x + 1, y + 6, 4, 2.5, '#f07a7a', 1);
-    } else {
-      curve(x - 11, y - 1, x + 1, y + 9, x + 13, y - 3);
-      curve(x - 13, y - 3, x - 11, y - 1, x - 10, y + 2, 2);
-    }
+  function grin(x, y) {
+    curve(x - 11, y - 1, x + 1, y + 9, x + 13, y - 3);
+    curve(x - 13, y - 3, x - 11, y - 1, x - 10, y + 2, 2);
   }
 
   // Heads are drawn around (0, -110).
-  function drawHead(hero, open) {
+  function drawHead(hero) {
     if (hero.head === 'cup') {
       // handle
       curve(-28, -124, -52, -114, -26, -98, 11);
@@ -281,7 +276,7 @@
     curve(7, -129, 14, -136, 21, -131);
     oval(17, -104, 7, 5.5, '#e0442f');
     circle(19, -106, 1.3, '#ffd9cf', 0.5);
-    grin(2, -99, open);
+    grin(2, -99);
   }
 
   // A hero with its feet at (0,0) in local space.
@@ -338,7 +333,7 @@
     circle(6, -52, 2.5, '#ffe28a', 1.5);
 
     hose([[1, -78], [1, -96]], 9, SKIN);
-    drawHead(p.hero, shooting || !p.onGround);
+    drawHead(p.hero);
     arm(true);
     ctx.restore();
   }
@@ -371,8 +366,7 @@
     ctx.scale(-1, 1);
     pieEye(-7, -5, 7, 11); pieEye(11, -5, 7, 11);
     curve(-15, -19, -8, -26, -1, -20); curve(5, -20, 12, -26, 19, -19);
-    outlinedPath(() => { ctx.moveTo(-15, 7); ctx.quadraticCurveTo(2, 12, 19, 6); ctx.quadraticCurveTo(4, 33, -15, 7); }, '#5b1414', 3);
-    oval(3, 17, 7, 3.5, '#f07a7a', 1);
+    curve(-13, 10, 2, 27, 17, 9, 4);
     oval(-18, 7, 4, 2.5, '#ff9d9d', 0.5); oval(21, 6, 4, 2.5, '#ff9d9d', 0.5);
     ctx.restore();
   }
@@ -391,8 +385,7 @@
     circle(0, 0, 48, b.flash ? '#fff' : '#ffc93c', 5);
     pieEye(-17, -10, 11, 16); pieEye(13, -10, 11, 16);
     curve(-29, -30, -17, -43, -6, -31, 4); curve(3, -31, 14, -43, 26, -30, 4);
-    outlinedPath(() => { ctx.moveTo(-30, 10); ctx.quadraticCurveTo(0, 18, 28, 10); ctx.quadraticCurveTo(0, 52, -30, 10); }, '#5b1414', 4);
-    oval(-1, 27, 11, 5, '#f07a7a', 1);
+    curve(-28, 14, 0, 42, 26, 14, 6);
     oval(-34, 8, 7, 4, '#ff8f6b', 0.5); oval(32, 8, 7, 4, '#ff8f6b', 0.5);
     ctx.restore();
   }
