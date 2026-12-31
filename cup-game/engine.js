@@ -6,14 +6,18 @@
   function createInput() {
     const keys = {}, pressed = {};
     // Physical key codes, so controls also work with an Arabic keyboard layout.
+    const set = (code, down) => {
+      if (down && !keys[code]) pressed[code] = true;
+      keys[code] = down;
+    };
     addEventListener('keydown', e => {
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
-      if (!keys[e.code]) pressed[e.code] = true;
-      keys[e.code] = true;
+      set(e.code, true);
     });
-    addEventListener('keyup', e => { keys[e.code] = false; });
+    addEventListener('keyup', e => set(e.code, false));
     addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
     return {
+      set, // on-screen buttons press the same codes as the keyboard
       down: (...codes) => codes.some(c => keys[c]),
       hit: (...codes) => codes.some(c => pressed[c]),
       endStep: () => { for (const k in pressed) delete pressed[k]; },
@@ -94,15 +98,21 @@
 
   // One step of the player: running, jumping, sliding down walls and jumping off them.
   // Returns 'jump' or 'walljump' when one happens. `wall` is -1, 0 or 1 afterwards.
-  function stepHero(p, map, move, jumped) {
+  function stepHero(p, map, move, jumped, held = true) {
     let event = null;
     p.lock = Math.max(0, (p.lock || 0) - 1);
     if (!p.lock) { p.vx = move * 4.2; if (move) p.face = move; }
     p.wall = !p.onGround && !p.lock && move && map.solidAt(p.x + move * (p.w / 2 + 3), p.y - 50) ? move : 0;
-    if (jumped && p.onGround) { p.vy = -12.5; event = 'jump'; }
+    // forgiving jumps: a little late off a ledge, or a little early before landing, still counts
+    p.coyote = p.onGround ? 7 : Math.max(0, (p.coyote || 0) - 1);
+    p.buffer = jumped ? 7 : Math.max(0, (p.buffer || 0) - 1);
+    if (p.buffer && p.coyote) { p.vy = -12.5; p.rising = true; p.buffer = p.coyote = 0; p.onGround = false; event = 'jump'; }
     else if (jumped && p.wall) {
-      p.vy = -12; p.vx = -p.wall * 4.6; p.face = -p.wall; p.lock = 10; p.wall = 0; event = 'walljump';
+      p.vy = -12; p.vx = -p.wall * 4.6; p.face = -p.wall; p.lock = 10; p.wall = 0; p.rising = true; p.buffer = 0; event = 'walljump';
     }
+    // letting go of jump early makes a shorter hop
+    if (p.vy >= 0) p.rising = false;
+    else if (p.rising && !held && p.vy < -6) { p.vy = -6; p.rising = false; }
     p.vy = Math.min(p.vy + 0.65, p.wall && p.vy > 0 ? 2.2 : 14);
     moveBody(p, map);
     return event;
