@@ -39,14 +39,17 @@
     { name: 'برّاد', head: 'teapot', accent: '#2f9e5b', shorts: '#7b3fa0' },
   ];
 
-  const BALL_R = 22, BOSS_HP = 24;
+  const BALL_R = 22, BOSS_HP = 1500, PHASES = 5;
+  // The most health the boss can lose per frame: with this, the fight lasts four minutes at the very least.
+  const BOSS_DPF = BOSS_HP / (240 * 60);
   const WEAPONS = [{ name: 'رشاش', color: '#57c7ee' }, { name: 'منتشر', color: '#f0563a' }];
   let scene = 'select', choice = 0, frame = 0;
   let map, player, bullets, seeds, enemies, coins, boss, bossSpot, cam, safe, coinCount, hp, invuln;
-  let intro, time, parries, cards, charge, progress, hearts, fx, weapon, ghost, shake = 0, record = false, checkpoint = false;
+  let intro, time, parries, cards, charge, progress, hearts, fx, weapon, ghost, shake = 0, record = false, checkpoint = false, bossPhase = 1;
 
   function start(atBoss = false) {
     checkpoint = atBoss;
+    if (!atBoss) bossPhase = 1;
     map = Engine.createTileMap(LEVEL, TILE);
     const spawn = map.take('H')[0];
     const floor = spot => spot.y + TILE / 2;
@@ -186,7 +189,7 @@
     });
 
     if (!boss && p.x > bossSpot.x - 620) {
-      boss = { x: bossSpot.x, y: bossSpot.y + 170, rest: bossSpot.y - 100, floor: bossSpot.y + 22, hp: BOSS_HP, t: 0, flash: 0, mode: 'idle', turn: 0, vines: [] };
+      boss = { x: bossSpot.x, y: bossSpot.y + 170, rest: bossSpot.y - 100, floor: bossSpot.y + 22, hp: BOSS_HP * (PHASES - bossPhase + 1) / PHASES, t: 0, flash: 0, mode: 'idle', turn: 0, vines: [], phase: bossPhase, roar: 0, give: 0, beam: null, drops: [] };
     }
     if (boss) updateBoss(boss, p, hitsPlayer);
 
@@ -194,7 +197,7 @@
       d.x += d.vx; d.y += d.vy; d.life--;
       if (hitsPlayer(d.x, d.y, 8)) { hurt(); d.life = 0; }
     });
-    seeds = seeds.filter(d => d.life > 0);
+    seeds = seeds.filter(d => d.life > 0 && !(boss && d.vy > 0 && d.y > boss.floor));
     bullets = bullets.filter(b => b.life > 0);
 
     if (invuln > 0) invuln--;
@@ -244,70 +247,110 @@
     if (++p.heal >= 50) { p.heal = 0; cards -= 2; hp++; Sound.play('parry'); }
   }
 
-  // The boss always shows what is coming before it strikes: seeds, then a lunge,
-  // and from the second phase on, thorns out of the ground.
+  // The boss always shows what is coming before it strikes. It has five phases,
+  // and each one adds a new power: thorns, seed rain, ball minions, the beam, the ring.
   function updateBoss(b, p, hitsPlayer) {
     b.t++;
     b.flash = Math.max(0, b.flash - 1);
+    b.give = Math.min(14, b.give + BOSS_DPF);
     if (b.mode === 'idle' && b.y > b.rest) { b.y -= 4; b.t = 0; return; } // rising, harmless
 
-    const phase = b.hp > BOSS_HP * 2 / 3 ? 1 : b.hp > BOSS_HP / 3 ? 2 : 3;
     const next = mode => { b.mode = mode; b.t = 0; };
+    const k = b.phase - 1;
+    const seed = (x, y, angle, speed, pink, life = 260) =>
+      seeds.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life, pink });
+
+    if (b.roar > 0) { // transforming between phases: nothing can hurt it, and it cannot hurt you
+      if (--b.roar === 0) next('idle');
+      bullets.forEach(shot => { if (Math.hypot(shot.x - b.x, shot.y - b.y) < 80) { shot.life = 0; spark(shot.x, shot.y, '#fff3d6'); } });
+      return;
+    }
+
     if (b.mode === 'idle') {
-      if (b.t >= (phase === 3 ? 55 : 80)) {
-        const list = phase === 1 ? ['seeds', 'lunge'] : ['seeds', 'lunge', 'thorns'];
-        b.attack = list[b.turn++ % list.length];
+      if (b.t >= [80, 70, 62, 56, 48][k]) {
+        const powers = ['seeds', 'lunge', 'thorns', 'rain', 'minions', 'beam', 'ring'].slice(0, [2, 3, 4, 6, 7][k]);
+        // open every phase with its newest power
+        b.attack = b.fresh || powers[b.turn++ % powers.length];
+        b.fresh = null;
+        if (b.attack === 'minions' && enemies.filter(e => e.alive && e.minion).length) b.attack = 'seeds';
         if (b.attack === 'lunge') b.aim = { x: Math.max(bossSpot.x - 340, Math.min(p.x, bossSpot.x)), y: bossSpot.y - 40 };
-        if (b.attack === 'thorns') b.vines = [-150, 0, 150].map(d => ({ x: p.x + d, h: 0 }));
+        if (b.attack === 'thorns') b.vines = (k < 3 ? [-150, 0, 150] : [-300, -150, 0, 150, 300]).map(d => ({ x: p.x + d, h: 0 }));
+        if (b.attack === 'rain') b.drops = [-260, -130, 0, 130, 260].map(d => p.x + d + (Math.random() - 0.5) * 40);
+        if (b.attack === 'beam') {
+          b.beamLow = !b.beamLow; // low: jump over it. high: stay on the ground.
+          b.beam = { y: b.floor - (b.beamLow ? 22 : 150), on: false };
+        }
         next('tell');
       }
     } else if (b.mode === 'tell') {
-      if (b.t >= (phase === 3 ? 48 : 62)) next('act');
+      if (b.t >= [62, 58, 55, 52, 48][k]) next('act');
     } else if (b.attack === 'seeds') {
-      if (b.t % 30 === 1) {
+      if (b.t % 26 === 1) {
         const a = Math.atan2(p.y - 50 - b.y, p.x - b.x);
         b.shots = (b.shots || 0) + 1;
-        (phase === 3 ? [-0.3, 0, 0.3] : [0]).forEach(spread => seeds.push({
-          x: b.x - 20, y: b.y + 10, vx: Math.cos(a + spread) * 3.4, vy: Math.sin(a + spread) * 3.4,
-          life: 260, pink: b.shots % 2 === 0 && spread === 0,
-        }));
+        (k >= 3 ? [-0.3, 0, 0.3] : [0]).forEach(d => seed(b.x - 20, b.y + 10, a + d, 3.4 + k * 0.2, b.shots % 2 === 0 && d === 0));
       }
-      if (b.t >= 32) next('idle'); // two volleys
+      if (b.t >= (k >= 2 ? 79 : 53)) next('idle');
     } else if (b.attack === 'lunge') {
       // out fast, hang for a moment (free hits), then drift home
-      const k = b.t < 18 ? b.t / 18 : b.t < 40 ? 1 : Math.max(0, 1 - (b.t - 40) / 30);
-      b.x = bossSpot.x + (b.aim.x - bossSpot.x) * k;
-      b.y = b.rest + (b.aim.y - b.rest) * k;
-      if (b.t >= 70) next('idle');
-    } else {
+      const m = b.t < 18 ? b.t / 18 : b.t < 45 ? 1 : Math.max(0, 1 - (b.t - 45) / 30);
+      b.x = bossSpot.x + (b.aim.x - bossSpot.x) * m;
+      b.y = b.rest + (b.aim.y - b.rest) * m;
+      if (b.t >= 75) next('idle');
+    } else if (b.attack === 'thorns') {
       b.vines.forEach(v => {
         v.h = 80 * Math.min(1, b.t / 6, (26 - b.t) / 8); // short enough to jump
         if (v.h > 30 && Math.abs(p.x - v.x) < 26 && p.y > b.floor - v.h * 0.45) hurt();
       });
       if (b.t >= 26) { b.vines = []; next('idle'); }
+    } else if (b.attack === 'rain') {
+      if (b.t === 1) b.drops.forEach((x, i) => seed(x, bossSpot.y - 520 - (i % 2) * 90, Math.PI / 2, 4.2, i === 2));
+      if (b.t >= 70) { b.drops = []; next('idle'); }
+    } else if (b.attack === 'minions') {
+      [70, 150].forEach((d, i) => enemies.push({ minion: true, pink: i === 1, x: b.x - d, y: b.floor - 1, w: BALL_R * 2, h: BALL_R * 2, vx: 0, vy: 0, dir: -1, angle: 0, awake: true, alive: true }));
+      next('idle');
+    } else if (b.attack === 'beam') {
+      b.beam.on = true;
+      const body = b.beam.y > p.y - 108 && b.beam.y < p.y + 6; // does it cross the hero?
+      if (p.x < b.x && body) hurt();
+      if (b.t >= 18) { b.beam = null; next('idle'); }
+    } else { // ring: seeds in every direction, twice
+      if (b.t === 1 || b.t === 30) {
+        for (let i = 0; i < 10; i++) seed(b.x, b.y, i * Math.PI / 5 + (b.t === 1 ? 0 : 0.31), 2.8, i === 5);
+      }
+      if (b.t >= 45) next('idle');
     }
 
     for (const shot of bullets) {
-      const head = Math.hypot(shot.x - b.x, shot.y - b.y) < 62;
+      const head = Math.hypot(shot.x - b.x, shot.y - b.y) < 62 + k * 4;
       const stem = shot.y > b.y && Math.abs(shot.x - b.x) < 16;
       if (shot.life > 0 && (head || stem)) {
         shot.life = 0; spark(shot.x, shot.y, shot.color);
-        b.hp -= shot.big ? 5 : 1; b.flash = 6;
+        const damage = Math.min(shot.big ? 5 : 1, b.give);
+        b.give -= damage; b.hp -= damage; b.flash = 6;
         if (!shot.big) addCharge();
       }
     }
     if (hitsPlayer(b.x, b.y, 48)) hurt();
-    if (b.hp <= 0) { b.hp = 0; scene = 'won'; shake = 30; saveBest(); Sound.play('win'); }
+
+    if (b.hp <= 0) { b.hp = 0; scene = 'won'; shake = 30; saveBest(); Sound.play('win'); return; }
+    if (b.phase < PHASES && b.hp <= BOSS_HP * (PHASES - b.phase) / PHASES) {
+      b.phase++; bossPhase = b.phase; // losing from here on restarts at this phase
+      b.hp = BOSS_HP * (PHASES - b.phase + 1) / PHASES;
+      b.roar = 90; b.x = bossSpot.x; b.y = b.rest; b.vines = []; b.drops = []; b.beam = null;
+      b.fresh = [null, 'thorns', 'rain', 'minions', 'ring'][b.phase - 1];
+      seeds = []; hp = Math.min(3, hp + 1); shake = 20; Sound.play('win');
+    }
   }
 
   // fastest win, remembered in this browser
   function bestTime() {
-    try { return Number(localStorage.getItem('cupBest')) || 0; } catch (e) { return 0; }
+    try { return Number(localStorage.getItem('cupBest5')) || 0; } catch (e) { return 0; }
   }
   function saveBest() {
     const old = bestTime();
     record = !checkpoint && (!old || time < old); // only full runs count
-    if (record) try { localStorage.setItem('cupBest', String(time)); } catch (e) { /* private mode */ }
+    if (record) try { localStorage.setItem('cupBest5', String(time)); } catch (e) { /* private mode */ }
   }
   const clock = frames => Math.floor(frames / 3600) + ':' + String(Math.floor(frames / 60) % 60).padStart(2, '0');
 
@@ -592,13 +635,15 @@
     const rootX = bossSpot.x - b.x, rootY = b.rest + 200 - b.y;
     curve(0, 30, rootX + sway, rootY - 110, rootX, rootY, 20); curve(0, 30, rootX + sway, rootY - 110, rootX, rootY, 12, '#3f8f46');
     oval(rootX - 28, rootY - 100, 28, 11, '#4fa857', 4, 0.5); oval(rootX + 30, rootY - 88, 28, 11, '#4fa857', 4, -0.5);
+    ctx.scale(1 + (b.phase - 1) * 0.07, 1 + (b.phase - 1) * 0.07);
+    if (b.roar) ctx.translate(Math.sin(frame * 2.3) * 9, Math.cos(frame * 1.9) * 6);
     // winding up: the whole head trembles
     if (b.mode === 'tell') ctx.translate(Math.sin(frame * 1.7) * 5, 0);
     for (let i = 0; i < 10; i++) {
-      const a = i * Math.PI / 5 + Math.sin(frame * 0.02) * 0.15;
+      const a = i * Math.PI / 5 + (b.roar ? frame * 0.2 : Math.sin(frame * 0.02) * 0.15);
       oval(Math.cos(a) * 54, Math.sin(a) * 54, 24, 15, '#e8572f', 4, a);
     }
-    circle(0, 0, 48, b.flash ? '#fff' : '#ffc93c', 5);
+    circle(0, 0, 48, b.flash ? '#fff' : b.phase === PHASES ? '#ff9a3c' : '#ffc93c', 5);
     pieEye(-17, -10, 11, 16); pieEye(13, -10, 11, 16);
     curve(-29, -30, -17, -43, -6, -31, 4); curve(3, -31, 14, -43, 26, -30, 4);
     if (b.attack === 'seeds' && b.mode !== 'idle') oval(-2, 22, 13, b.mode === 'tell' ? 9 + b.t / 8 : 14, '#6b1f14', 5);
@@ -612,6 +657,20 @@
     const blink = Math.floor(frame / 5) % 2;
     const warn = (x, y) => { circle(x, y, 17, blink ? '#e8572f' : '#fff3d6', 4); label('!', x, y + 8, 24); };
     if (b.mode === 'tell' && b.attack === 'lunge') warn(b.aim.x, b.aim.y);
+    if (b.mode === 'tell' && b.attack === 'rain') b.drops.forEach(x => warn(x, cam.y + 90));
+    if (b.mode === 'tell' && b.attack === 'minions') { warn(b.x - 70, b.floor - 26); warn(b.x - 150, b.floor - 26); }
+    if (b.mode === 'tell' && b.attack === 'ring') { ctx.beginPath(); ctx.arc(b.x, b.y, 90 + (frame % 20) * 2, 0, Math.PI * 2); ctx.strokeStyle = '#e8572f'; ctx.lineWidth = 6; ctx.stroke(); }
+    if (b.beam) {
+      const left = cam.x, width = b.x - 40 - left;
+      if (b.beam.on) {
+        outlinedPath(() => ctx.roundRect(left, b.beam.y - 14, width, 28, 14), '#ffd23f', 5);
+        ctx.fillStyle = '#fffdf4'; ctx.fillRect(left, b.beam.y - 5, width - 8, 10);
+      } else {
+        ctx.fillStyle = blink ? 'rgba(232,87,47,.45)' : 'rgba(232,87,47,.2)';
+        ctx.fillRect(left, b.beam.y - 14, width, 28);
+        warn(cam.x + 40, b.beam.y);
+      }
+    }
     b.vines.forEach(v => {
       if (b.mode === 'tell') { warn(v.x, b.floor - 26); return; }
       if (v.h <= 0) return;
@@ -761,6 +820,8 @@
       outlinedPath(() => ctx.rect(250, 18, 300, 18), '#fff3d6', 3);
       ctx.fillStyle = '#e8572f';
       ctx.fillRect(252, 20, 296 * Math.max(0, boss.hp) / BOSS_HP, 14);
+      for (let i = 1; i < PHASES; i++) { ctx.fillStyle = INK; ctx.fillRect(251 + 296 * i / PHASES, 20, 3, 14); }
+      label('المرحلة ' + boss.phase + ' / ' + PHASES, 640, 34, 18);
       label('الزهرة السعيدة', 400, 58, 18);
     }
   }
@@ -901,7 +962,7 @@
     outlinedPath(() => ctx.roundRect(-234, -159, 468, 318, 8), '#f6e7bf', 3);
     if (scene === 'won') {
       title('ضربة قاضية!', 0, -82, 64, '#f2c14e');
-      const marks = hp * 2 + Math.min(parries, 3) + (time < 60 * 90 ? 2 : 0);
+      const marks = hp * 2 + Math.min(parries, 3) + (time < 60 * 60 * 6 ? 2 : 0);
       const grade = marks >= 9 ? 'A' : marks >= 6 ? 'B' : 'C';
       const seconds = Math.floor(time / 60);
       label('الوقت: ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0'), 90, -22, 22);
@@ -912,7 +973,7 @@
       label(record ? 'رقم قياسي جديد!' : bestTime() ? 'أفضل وقت: ' + clock(bestTime()) : '', 0, -46, 20);
     } else {
       title('خسرت!', 0, -82, 68, '#e8572f');
-      label(boss ? 'ستعود مباشرة إلى الزعيم' : 'كنت قريباً.. حاول مرة أخرى', 0, -30, 24);
+      label(boss ? 'ستعود إلى الزعيم في المرحلة ' + bossPhase : 'كنت قريباً.. حاول مرة أخرى', 0, -30, 24);
       // how far through the level you got
       outlinedPath(() => ctx.rect(-180, 32, 360, 8), '#cbbd9a', 3);
       outlinedPath(() => ctx.arc(180 - progress * 360, 36, 15, 0, Math.PI * 2), player.hero.accent, 4);
