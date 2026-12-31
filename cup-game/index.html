@@ -920,27 +920,6 @@
   }
 
   // Whole level at a glance, top right.
-  function drawMinimap() {
-    const scale = 2.2, x0 = W - map.cols * scale - 16, y0 = 14;
-    outlinedPath(() => ctx.roundRect(x0 - 6, y0 - 6, map.cols * scale + 12, map.rows * scale + 12, 6), '#fff3d6', 3);
-    for (let r = 0; r < map.rows; r++) {
-      for (let c = 0; c < map.cols; c++) {
-        if (map.at(c, r) === '.') continue;
-        ctx.fillStyle = map.at(c, r) === '#' ? '#8a5a2b' : '#b7773c';
-        ctx.fillRect(x0 + c * scale, y0 + r * scale, scale + 0.3, scale);
-      }
-    }
-    const dot = (x, y, color, size) => {
-      ctx.fillStyle = color;
-      ctx.fillRect(x0 + x / map.size * scale - size / 2, y0 + y / map.size * scale - size / 2, size, size);
-    };
-    coins.forEach(c => dot(c.x, c.y, '#e0a800', 3));
-    hearts.forEach(h => dot(h.x, h.y, '#f56cb4', 6));
-    enemies.forEach(en => { if (en.alive) dot(en.x, en.y - BALL_R, '#d62828', 4); });
-    dot(bossSpot.x, bossSpot.y, '#2f9e5b', 7);
-    dot(player.x, player.y - 40, '#2a6fdb', 7);
-  }
-
   function label(text, x, y, size, col = INK) {
     ctx.font = 'bold ' + size + 'px sans-serif';
     ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.direction = 'rtl';
@@ -1016,7 +995,6 @@
     fx.forEach(drawSpark);
     ctx.restore();
     drawHUD();
-    drawMinimap();
     drawIntro();
     if (boss && boss.roar && scene === 'play') {
       title('تطوّرت!', W / 2, 190, 84 + Math.sin(frame * 0.4) * 5, '#f2c14e');
