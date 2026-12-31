@@ -654,6 +654,25 @@
   }
 
   // Boss: a happy flower on a swaying stem.
+  // The sky turns with every evolution, and petals blow across it.
+  function drawMood(b) {
+    const fade = 1 - b.roar / 90, was = b.roar ? b.phase - 2 : b.phase - 1;
+    const tint = (k, alpha) => {
+      if (k < 1 || alpha <= 0) return;
+      const sky = ctx.createLinearGradient(0, 0, 0, H);
+      sky.addColorStop(0, k === 1 ? 'rgba(214,84,40,.55)' : 'rgba(62,28,110,.72)');
+      sky.addColorStop(1, k === 1 ? 'rgba(255,190,90,.25)' : 'rgba(226,82,140,.38)');
+      ctx.globalAlpha = alpha; ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
+    };
+    if (b.roar) tint(was, 1 - fade);
+    tint(b.phase - 1, b.roar ? fade : 1);
+    for (let i = 0; i < [0, 12, 26][b.phase - 1]; i++) {
+      const x = (((i * 137 - frame * (1.2 + i % 3 * 0.5)) % (W + 40)) + W + 40) % (W + 40) - 20;
+      const y = (i * 71 + frame * (0.6 + i % 4 * 0.2)) % (H * 0.8);
+      oval(x, y, 7, 4, b.phase === 3 && i % 2 ? '#ffb52e' : '#e8572f', 1.5, frame * 0.04 + i);
+    }
+  }
+
   // One flower that evolves: each phase keeps everything it had and grows more.
   const FORMS = ['الزهرة السعيدة', 'الزهرة المحاربة', 'ملكة الزهور'];
 
@@ -667,6 +686,28 @@
     const bend = rootX + Math.sin(frame * 0.05) * 14, midY = rootY - 110;
     ctx.save();
     ctx.translate(b.x, b.y);
+
+    for (let i = 0; i < k * 2; i++) { // little sprouts cheer her on
+      const x = rootX + 80 + i * 38, hop = Math.abs(Math.sin(frame * 0.1 + i)) * 7, y = rootY - 82 - (i % 2) * 14 - hop;
+      curve(x, y, x + 4, y + 30, x, rootY - 74 + 6, 8); curve(x, y, x + 4, y + 30, x, rootY - 74 + 6, 4, '#4fa857');
+      for (let n = 0; n < 6; n++) oval(x + Math.cos(n * Math.PI / 3) * 13, y + Math.sin(n * Math.PI / 3) * 13, 7, 5, i % 2 ? '#f56cb4' : '#e8572f', 2.5, n * Math.PI / 3);
+      circle(x, y, 11, '#ffc93c', 3);
+      circle(x - 4, y - 2, 1.6, INK, 0.5); circle(x + 3, y - 2, 1.6, INK, 0.5); curve(x - 4, y + 3, x, y + 7, x + 4, y + 3, 2);
+    }
+    if (k === 2) [-1, 1].forEach(d => { // butterfly wings
+      const flap = 0.82 + Math.sin(frame * 0.12) * 0.18;
+      ctx.save(); ctx.scale(d * flap * grow, grow);
+      const wing = (fill, spots) => {
+        outlinedPath(() => {
+          ctx.moveTo(20, 0); ctx.bezierCurveTo(60, -130, 190, -150, 176, -50);
+          ctx.bezierCurveTo(172, -8, 110, 10, 62, 12);
+          ctx.bezierCurveTo(140, 14, 150, 76, 104, 82); ctx.bezierCurveTo(66, 84, 34, 44, 20, 0);
+        }, fill, 5);
+        spots.forEach(([x, y, r, c]) => circle(x, y, r, c, 3));
+      };
+      wing('#8a4fc4', [[138, -72, 19, '#f56cb4'], [138, -72, 8, '#ffd23f'], [104, -36, 9, '#57c7ee'], [104, 50, 11, '#f56cb4']]);
+      ctx.restore();
+    });
 
     // stem: thicker each time, thorny from the second form, wrapped in a vine in the third
     const thick = [12, 20, 28][k];
@@ -695,12 +736,21 @@
     if (b.mode === 'tell') ctx.translate(Math.sin(frame * 1.7) * 5, 0); // winding up
     ctx.scale(grow, grow);
 
-    // leaf arms with boxing-ready gloves
     if (k >= 1) [-1, 1].forEach(d => {
-      const lift = Math.sin(frame * 0.08 + d) * 6;
-      hose([[d * 30, 46], [d * 78, 62], [d * 96, 26 + lift]], 15, INK); hose([[d * 30, 46], [d * 78, 62], [d * 96, 26 + lift]], 8, '#3f8f46');
-      oval(d * 60, 60, 20, 9, '#4fa857', 3.5, d * 0.5);
-      ctx.save(); ctx.translate(d * 97, 20 + lift); ctx.scale(d, 1); glove(0, 0, -Math.PI / 2); ctx.restore();
+      const lift = Math.sin(frame * 0.08 + d) * 6 - (b.mode === 'tell' ? 34 : 0);
+      const arm = [[d * 30, 46], [d * 82, 62], [d * 106, 26 + lift]];
+      hose(arm, 15, INK); hose(arm, 8, '#3f8f46');
+      oval(d * 62, 60, 20, 9, '#4fa857', 3.5, d * 0.5);
+      if (k === 2 && d === -1) { // sceptre
+        curve(-108, 66 + lift, -110, 10 + lift, -114, -48 + lift, 11); curve(-108, 66 + lift, -110, 10 + lift, -114, -48 + lift, 5, '#ffd23f');
+        for (let n = 0; n < 5; n++) oval(-114 + Math.cos(n * 1.257 + frame * 0.03) * 13, -56 + lift + Math.sin(n * 1.257 + frame * 0.03) * 13, 10, 7, '#f56cb4', 3, n * 1.257 + frame * 0.03);
+        circle(-114, -56 + lift, 8, '#57c7ee', 3);
+      }
+      if (k === 1) { // boxing glove
+        outlinedPath(() => ctx.roundRect(d * 106 - 11, 18 + lift, 22, 14, 4), '#fff3d6', 3.5);
+        oval(d * 106, 2 + lift, 21, 20, '#e23b2e', 4); oval(d * 90, 6 + lift, 8, 11, '#e23b2e', 3.5, d * 0.4);
+        curve(d * 106 + 4, -9 + lift, d * 106 + 12, -7 + lift, d * 106 + 13, 1 + lift, 3, '#ffb3a0');
+      } else { ctx.save(); ctx.translate(d * 107, 20 + lift); ctx.scale(d, 1); glove(0, 0, -Math.PI / 2); ctx.restore(); }
     });
 
     // petals: one ring, then two, then a third of flames
@@ -729,12 +779,29 @@
     const puff = b.attack === 'seeds' && b.mode !== 'idle' ? 2 : 1;
     oval(-34, 8, 7 * puff, 4 * puff, '#ff8f6b', 0.5 * puff * puff); oval(32, 8, 7 * puff, 4 * puff, '#ff8f6b', 0.5 * puff * puff);
 
+    if (k === 1) { // warrior headband, tails in the wind
+      const w = Math.sin(frame * 0.12) * 7;
+      curve(44, -30, 66, -44 + w, 90, -34 + w, 15); curve(44, -30, 66, -44 + w, 90, -34 + w, 8, '#2f6fd6');
+      curve(44, -28, 62, -20 - w, 82, -8 - w, 15); curve(44, -28, 62, -20 - w, 82, -8 - w, 8, '#2f6fd6');
+      outlinedPath(() => { ctx.moveTo(-45, -26); ctx.quadraticCurveTo(0, -56, 45, -26); ctx.lineTo(38, -40); ctx.quadraticCurveTo(0, -74, -38, -40); ctx.closePath(); }, '#2f6fd6', 4);
+      circle(0, -54, 7, '#ffd23f', 3);
+    }
+    if (k === 2) [-1, 1].forEach(d => { // lashes
+      const x = d < 0 ? -28 : 24;
+      curve(x, -16, x + d * 6, -20, x + d * 9, -26, 3); curve(x + d, -10, x + d * 7, -12, x + d * 12, -16, 3);
+    });
     if (k === 2) { // and finally a crown
       outlinedPath(() => {
         ctx.moveTo(-30, -44); ctx.lineTo(-38, -82); ctx.lineTo(-17, -63); ctx.lineTo(0, -92);
         ctx.lineTo(17, -63); ctx.lineTo(38, -82); ctx.lineTo(30, -44); ctx.quadraticCurveTo(0, -54, -30, -44);
       }, '#ffd23f', 5);
       circle(0, -64, 6, '#57c7ee', 3); circle(-38, -84, 5, '#f56cb4', 3); circle(38, -84, 5, '#f56cb4', 3); circle(0, -94, 5, '#f56cb4', 3);
+    }
+    if (k === 2) for (let i = 0; i < 5; i++) {
+      const a = i * Math.PI * 0.4 + frame * 0.025, x = Math.cos(a) * 128, y = Math.sin(a) * 40 - 20;
+      if (Math.sin(a) < -0.2 || Math.abs(x) < 62) continue; // behind her, or over her face
+      for (let n = 0; n < 5; n++) oval(x + Math.cos(n * 1.257) * 8, y + Math.sin(n * 1.257) * 8, 6, 4, '#fff3d6', 2.5, n * 1.257);
+      circle(x, y, 5, '#ffd23f', 2.5);
     }
     ctx.restore();
   }
@@ -933,6 +1000,7 @@
   function render() {
     if (scene === 'select') { drawBackground(0); drawSelect(); return; }
     drawBackground(cam.x);
+    if (boss) drawMood(boss);
     ctx.save();
     const jolt = () => (Math.random() - 0.5) * shake * 0.8;
     ctx.translate(-Math.round(cam.x + jolt()), -Math.round(cam.y + jolt()));
@@ -962,6 +1030,10 @@
     drawHUD();
     drawMinimap();
     drawIntro();
+    if (boss && boss.roar && scene === 'play') {
+      title('تطوّرت!', W / 2, 190, 84 + Math.sin(frame * 0.4) * 5, '#f2c14e');
+      title(FORMS[boss.phase - 1], W / 2, 250, 40, '#fff3d6');
+    }
     if (scene === 'over' || scene === 'won') drawEndCard();
     if (scene === 'paused') drawPause();
   }
