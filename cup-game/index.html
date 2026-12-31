@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cup Hero · بطل الكوب</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #1d1a17; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  canvas { width: min(96vw, 1280px); height: auto; aspect-ratio: 16 / 9; image-rendering: auto; box-shadow: 0 10px 40px rgba(0,0,0,.6); border-radius: 6px; }
+  .hint { position: fixed; bottom: 10px; left: 0; right: 0; text-align: center; color: #d9cbb0; font: 14px sans-serif; direction: rtl; opacity: .8; }
+</style>
+</head>
+<body>
+<canvas id="c" width="960" height="540"></canvas>
+<div class="hint">← → أو A D للحركة · مسافة / W للقفز · X أو J للإطلاق · Enter لإعادة اللعب</div>
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const W = 960, H = 540, GROUND = 470;
+
+  // Palette (vintage cartoon)
+  const INK = '#14110f';
+  const SKIN = '#fff1d6';
+  const SHOE = '#fbfbf7';
+  const GLOVE = '#ffffff';
+  const RED = '#d62828';
+  const CUP = '#fbfbf7';
+
+  const keys = {};
+  const pressed = {};
+  addEventListener('keydown', e => {
+    if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key)) e.preventDefault();
+    const k = e.key.toLowerCase();
+    if (!keys[k]) pressed[k] = true;
+    keys[k] = true;
+  });
+  addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+  const platforms = [
+    { x: 150, y: 370, w: 170 },
+    { x: 420, y: 300, w: 150 },
+    { x: 650, y: 370, w: 180 },
+    { x: 330, y: 190, w: 130 },
+    { x: 620, y: 160, w: 140 },
+  ];
+
+  let player, bullets, enemies, score, hp, invuln, frame, gameOver;
+
+  function reset() {
+    player = { x: 140, y: GROUND, vx: 0, vy: 0, onGround: true, face: 1, t: 0, shootCd: 0, shootAnim: 0 };
+    bullets = [];
+    enemies = [
+      { baseX: 520, baseY: 250, t: 0, alive: true, respawn: 0 },
+      { baseX: 760, baseY: 120, t: 2, alive: true, respawn: 0 },
+      { baseX: 250, baseY: 130, t: 4, alive: true, respawn: 0 },
+    ];
+    score = 0; hp = 3; invuln = 0; frame = 0; gameOver = false;
+  }
+
+  function update() {
+    frame++;
+    if (gameOver) {
+      if (pressed['enter']) reset();
+      return;
+    }
+    const p = player;
+    const left = keys['arrowleft'] || keys['a'];
+    const right = keys['arrowright'] || keys['d'];
+    const move = (right ? 1 : 0) - (left ? 1 : 0);
+    p.vx = move * 4.2;
+    if (move) p.face = move;
+
+    const jumpPressed = pressed[' '] || pressed['w'] || pressed['arrowup'];
+    if (jumpPressed && p.onGround) { p.vy = -12.5; p.onGround = false; }
+
+    const prevY = p.y;
+    p.vy += 0.65;
+    p.x += p.vx;
+    p.y += p.vy;
+    p.x = Math.max(30, Math.min(W - 30, p.x));
+
+    p.onGround = false;
+    if (p.vy >= 0) {
+      const surfaces = [{ x: 0, y: GROUND, w: W }, ...platforms];
+      for (const s of surfaces) {
+        if (p.x > s.x - 10 && p.x < s.x + s.w + 10 && prevY <= s.y && p.y >= s.y) {
+          p.y = s.y; p.vy = 0; p.onGround = true;
+        }
+      }
+    }
+
+    p.t += Math.abs(p.vx) > 0.1 && p.onGround ? 0.22 : 0.05;
+    p.shootCd = Math.max(0, p.shootCd - 1);
+    p.shootAnim = Math.max(0, p.shootAnim - 1);
+
+    if ((keys['x'] || keys['j'] || keys['z']) && p.shootCd === 0) {
+      const hand = handPos();
+      bullets.push({ x: hand.x, y: hand.y, vx: p.face * 11, life: 90 });
+      p.shootCd = 13;
+      p.shootAnim = 12;
+    }
+
+    bullets.forEach(b => { b.x += b.vx; b.life--; });
+    bullets = bullets.filter(b => b.life > 0 && b.x > -20 && b.x < W + 20);
+
+    enemies.forEach(en => {
+      if (!en.alive) {
+        en.respawn--;
+        if (en.respawn <= 0) en.alive = true;
+        return;
+      }
+      en.t += 0.02;
+      en.x = en.baseX + Math.sin(en.t) * 120;
+      en.y = en.baseY + Math.sin(en.t * 2) * 18;
+      for (const b of bullets) {
+        if (Math.hypot(b.x - en.x, b.y - en.y) < 30) {
+          en.alive = false; en.respawn = 180; b.life = 0; score++;
+        }
+      }
+      if (invuln === 0 && Math.hypot(p.x - en.x, (p.y - 45) - en.y) < 40) {
+        hp--; invuln = 90;
+        if (hp <= 0) gameOver = true;
+      }
+    });
+
+    if (invuln > 0) invuln--;
+    for (const k in pressed) pressed[k] = false;
+  }
+
+  function handPos() {
+    // front hand location in world coordinates (used for bullet spawn)
+    return { x: player.x + player.face * 40, y: player.y - 70 };
+  }
+
+  // ---------- Cuphead-style drawing helpers ----------
+  function outlinedPath(fn, fill, lw = 4) {
+    ctx.beginPath(); fn();
+    ctx.fillStyle = fill; ctx.fill();
+    ctx.strokeStyle = INK; ctx.lineWidth = lw; ctx.lineJoin = 'round'; ctx.stroke();
+  }
+
+  function hose(pts, w = 7, col = SKIN) {
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = INK; ctx.lineWidth = w + 5; ctx.stroke();
+    ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke();
+  }
+
+  function glove(x, y, r = 8) {
+    outlinedPath(() => ctx.arc(x, y, r, 0, Math.PI * 2), GLOVE, 3);
+  }
+
+  function shoe(x, y) {
+    outlinedPath(() => ctx.ellipse(x + 3, y, 9, 5, 0, 0, Math.PI * 2), SHOE, 3);
+  }
+
+  // Draws the character with its feet at (0,0) in local space.
+  function drawCuphead(p) {
+    const moving = Math.abs(p.vx) > 0.1 && p.onGround;
+    const s = moving ? Math.sin(p.t) : 0;
+    const bob = !moving && p.onGround ? Math.sin(frame * 0.08) * 1.5 : 0;
+    const shooting = p.shootAnim > 0;
+
+    ctx.save();
+    ctx.translate(Math.round(p.x), Math.round(p.y));
+    ctx.scale(p.face, 1);
+    ctx.translate(0, bob);
+
+    const HIP_Y = -50;
+    const SHOULDER_Y = -70;
+
+    // ----- legs (back first) -----
+    [false, true].forEach(front => {
+      const ph = front ? s : -s;
+      const thigh = !p.onGround ? (front ? 0.6 : -0.3) : ph * 0.7;
+      const bend = !p.onGround ? 0.9 : 0.35 * (0.5 + 0.5 * Math.cos(ph * 3));
+      const shin = thigh - bend;
+      const hipX = front ? 6 : -6;
+      const knee = [hipX + Math.sin(thigh) * 26, HIP_Y + Math.cos(thigh) * 26];
+      const foot = [knee[0] + Math.sin(shin) * 24, knee[1] + Math.cos(shin) * 24];
+      hose([[hipX, HIP_Y], knee, foot], 7);
+      shoe(foot[0], foot[1] + 1);
+    });
+
+    // ----- torso -----
+    hose([[0, HIP_Y + 2], [0, SHOULDER_Y + 4]], 11, SKIN);
+
+    // ----- red shorts -----
+    outlinedPath(() => {
+      ctx.moveTo(-17, HIP_Y - 8);
+      ctx.quadraticCurveTo(0, HIP_Y - 12, 17, HIP_Y - 8);
+      ctx.lineTo(19, HIP_Y + 4);
+      ctx.quadraticCurveTo(0, HIP_Y + 10, -19, HIP_Y + 4);
+      ctx.closePath();
+    }, RED, 3);
+
+    // ----- arms -----
+    [false, true].forEach(front => {
+      const sx = 0, sy = SHOULDER_Y;
+      let a, b;
+      if (front && shooting) {
+        // classic finger-gun pose: arm straight forward
+        const elbow = [sx + 22, sy + 1];
+        const hand = [sx + 40, sy];
+        hose([[sx, sy], elbow, hand], 6);
+        glove(hand[0] + 2, hand[1], 8);
+        return;
+      }
+      if (!p.onGround) {
+        a = front ? -2.7 : 2.0;
+      } else {
+        a = (front ? -s : s) * 0.7 + 0.2;
+      }
+      b = a + 0.5;
+      const elbow = [sx + Math.sin(a) * 18, sy + Math.cos(a) * 18];
+      const hand = [elbow[0] + Math.sin(b) * 16, elbow[1] + Math.cos(b) * 16];
+      hose([[sx, sy], elbow, hand], 6);
+      glove(hand[0], hand[1], 8);
+    });
+
+    // ----- neck -----
+    hose([[0, SHOULDER_Y + 2], [0, -84]], 6);
+
+    // ----- cup head -----
+    // bowl
+    outlinedPath(() => {
+      ctx.moveTo(-28, -124);
+      ctx.lineTo(-25, -96);
+      ctx.quadraticCurveTo(0, -80, 25, -96);
+      ctx.lineTo(28, -124);
+      ctx.closePath();
+    }, CUP, 4);
+    // rim
+    outlinedPath(() => ctx.ellipse(0, -124, 28, 8, 0, 0, Math.PI * 2), '#fffdf4', 4);
+    // red stripe on bowl
+    ctx.fillStyle = RED;
+    ctx.beginPath();
+    ctx.moveTo(-26, -112); ctx.lineTo(26, -112); ctx.lineTo(25, -106); ctx.lineTo(-25, -106); ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
+    // straw
+    outlinedPath(() => {
+      ctx.rect(12, -150, 6, 24);
+    }, RED, 3);
+    outlinedPath(() => {
+      ctx.rect(12, -150, 6, 4);
+    }, '#ffffff', 2);
+
+    // eyes
+    [-10, 10].forEach(ex => {
+      outlinedPath(() => ctx.ellipse(ex, -116, 8, 10, 0, 0, Math.PI * 2), '#ffffff', 3);
+      ctx.fillStyle = INK;
+      ctx.beginPath(); ctx.arc(ex + 3, -114, 3.6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(ex + 4.5, -116.5, 1.2, 0, Math.PI * 2); ctx.fill();
+    });
+    // brows
+    ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-17, -130); ctx.quadraticCurveTo(-10, -134, -3, -129); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(3, -129); ctx.quadraticCurveTo(10, -134, 17, -130); ctx.stroke();
+    // mouth
+    ctx.beginPath();
+    if (shooting) { ctx.arc(2, -96, 4, 0, Math.PI * 2); ctx.fillStyle = INK; ctx.fill(); }
+    else { ctx.moveTo(-6, -99); ctx.quadraticCurveTo(0, -95, 8, -99); ctx.stroke(); }
+
+    ctx.restore();
+  }
+
+  function drawBullet(b) {
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    outlinedPath(() => ctx.arc(0, 0, 7, 0, Math.PI * 2), '#fff3a0', 3);
+    ctx.fillStyle = '#ffb703';
+    ctx.beginPath(); ctx.arc(0, 0, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawEnemy(en) {
+    if (!en.alive) return;
+    ctx.save();
+    ctx.translate(en.x, en.y);
+    outlinedPath(() => ctx.ellipse(0, 0, 26, 22, 0, 0, Math.PI * 2), '#9ed9a1', 4);
+    [-8, 8].forEach(ex => {
+      outlinedPath(() => ctx.ellipse(ex, -4, 6, 8, 0, 0, Math.PI * 2), '#fff', 2.5);
+      ctx.fillStyle = INK;
+      ctx.beginPath(); ctx.arc(ex + 2, -3, 2.6, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.restore();
+  }
+
+  function drawBackground() {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#f6e7bf');
+    g.addColorStop(1, '#e9cf93');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    // paper grain
+    ctx.fillStyle = 'rgba(120,90,40,0.06)';
+    for (let i = 0; i < 300; i++) {
+      const x = (i * 97) % W, y = (i * 53) % H;
+      ctx.fillRect(x, y, 2, 2);
+    }
+
+    // ground
+    ctx.fillStyle = '#7ab55c';
+    ctx.strokeStyle = INK; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.rect(-5, GROUND, W + 10, H - GROUND + 10); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#c28b4b';
+    ctx.fillRect(0, GROUND + 14, W, H);
+
+    // platforms
+    platforms.forEach(pl => {
+      outlinedPath(() => ctx.roundRect(pl.x, pl.y, pl.w, 18, 8), '#b7773c', 4);
+    });
+  }
+
+  function drawHUD() {
+    ctx.font = 'bold 22px sans-serif';
+    ctx.fillStyle = INK;
+    ctx.textAlign = 'left';
+    ctx.fillText('النقاط: ' + score, 20, 34);
+    for (let i = 0; i < 3; i++) {
+      const hx = 30 + i * 30, hy = 56;
+      ctx.beginPath();
+      ctx.moveTo(hx, hy + 6);
+      ctx.bezierCurveTo(hx - 12, hy - 6, hx - 2, hy - 12, hx, hy - 4);
+      ctx.bezierCurveTo(hx + 2, hy - 12, hx + 12, hy - 6, hx, hy + 6);
+      ctx.fillStyle = i < hp ? '#e63946' : '#bbb';
+      ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.stroke();
+    }
+  }
+
+  function render() {
+    drawBackground();
+    enemies.forEach(drawEnemy);
+    bullets.forEach(drawBullet);
+    if (!(invuln > 0 && Math.floor(frame / 4) % 2 === 0)) drawCuphead(player);
+    drawHUD();
+
+    if (gameOver) {
+      ctx.fillStyle = 'rgba(20,17,15,0.6)';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#fff3d6';
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 52px sans-serif';
+      ctx.fillText('انتهت اللعبة', W / 2, H / 2 - 10);
+      ctx.font = '22px sans-serif';
+      ctx.fillText('اضغط Enter للإعادة · النقاط: ' + score, W / 2, H / 2 + 30);
+    }
+  }
+
+  reset();
+  function loop() {
+    update();
+    render();
+    requestAnimationFrame(loop);
+  }
+  loop();
+})();
+</script>
+</body>
+</html>
