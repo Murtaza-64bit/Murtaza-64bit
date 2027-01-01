@@ -107,4 +107,7 @@ sub("const hp=SB[t].hp[G.easy?1:0]","const hp=Math.round(SB[t].hp[G.easy?1:0]*Ma
 sub("btn('easy',G.easy?'الصعوبة: سهل':'الصعوبة: عادي','sm')","btn('easy','الصعوبة: '+DIF.names[G.dif],'sm')")
 sub("easy(){G.easy=!G.easy;store.set('easy',G.easy);e.target.closest('button').textContent=G.easy?'الصعوبة: سهل':'الصعوبة: عادي'}","easy(){DIF.set((G.dif+1)%4);e.target.closest('button').textContent='الصعوبة: '+DIF.names[G.dif]}")
 sub("const opts=()=>",rd('diff.js')+"const opts=()=>")  # قبل أول قائمة
+# المطر، وحافة ضوء أخف
+sub("X.shadowColor=col;X.shadowBlur=0","X.shadowColor=col.length===7?col+'70':col;X.shadowBlur=0")
+k=s.rindex('</body>');s=s[:k]+'<script>/*rain.js*/\n'+rd('rain.js')+'</script>\n'+s[k:]
 open(out,'w',encoding='utf-8').write(s);print('OK',len(s)//1024,'KB')
