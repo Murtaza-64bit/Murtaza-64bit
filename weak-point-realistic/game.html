@@ -210,7 +210,7 @@ function charge(){const p=G.p;if(p.pow<POW&&!G.big&&++p.pow===POW){sfx.ready();s
 function touches(x,y,w,h){const p=G.p;return p.x+16>x&&p.x-16<x+w&&p.y>y&&p.y-80<y+h}
 function circ(x,y,r){const p=G.p,dx=x-clamp(x,p.x-16,p.x+16),dy=y-clamp(y,p.y-80,p.y-6);return dx*dx+dy*dy<r*r}
 function strike(from,h){const p=G.p,o=G.hole;if(o&&Math.hypot(p.x-o.x,p.y-45-o.y)<o.r)return;if(p.dash>0&&h?.style!=='void'){graze();return}if(hurt(from)&&h?.onhit)h.onhit()}
-function hitBoss(n,x,y){const b=G.b;if(b.inv>0||G.mode!=='play')return;b.hp-=n;b.flash=.09;b.hurtT=.14;G.stop=.045;spark(x,y,6,b.d.c,320);G.fx.push({k:'cut',x,y,t:0,l:.18,r:rnd(-.6,.6)});sfx.hit();shake(3);if(b.stun<=0)charge();if(b.hp<=0)phaseEnd()}
+function hitBoss(n,x,y){const b=G.b;if(b.inv>0||G.mode!=='play')return;b.hp-=n;b.flash=.09;b.hurtT=.14;spark(x,y,6,b.d.c,320);G.fx.push({k:'cut',x,y,t:0,l:.18,r:rnd(-.6,.6)});sfx.hit();shake(3);if(b.stun<=0)charge();if(b.hp<=0)phaseEnd()}
 // القاعدة الوحيدة: راوغ، اضرب 7 مرات، ثم يهوي السيف العملاق في نقطة ضعف الزعيم فيقطع ضربته ويسقطه
 const POW=7;
 function power(){if(G.lv)return lvPower();const p=G.p,b=G.b;if(p.pow<POW||G.big||b.inv>0||G.mode!=='play')return;p.pow=0;p.inv=Math.max(p.inv,.7);G.big={t:0,x:b.x,hit:0};G.slow=.1;sfx.power()}
@@ -788,7 +788,7 @@ function lvHit(x,y,w,h,n){const p=G.p;let any=0;for(const e of G.lv.foe)if(e.hp>
  for(const s of G.shots)if(over(x,y,w,h,s.x-s.r,s.y-s.r,s.r*2,s.r*2)){s.l=0;any=1;spark(s.x,s.y,10,s.c);sfx.ice(s.x)}
  for(const c of G.lv.decor||[])if(!c.cut&&over(x,y,w,h,c.x-20,c.y-60,40,60)){c.cut=1;spark(c.x,c.y-30,7,'#1b1630',260);spark(c.x,c.y-30,3,G.b.d.c,260)}
  return any}
-function foeHurt(e,n,d){e.hp-=n;e.fl=.12;const [x,y,w,h]=foeBox(e),cx=x+w/2,cy=y+h/2;G.stop=Math.max(G.stop,.045);spark(cx,cy,8,G.b.d.c,340);G.fx.push({k:'cut',x:cx,y:cy,t:0,l:.18,r:rnd(-.6,.6)});sfx.hit();shake(3);charge();if(!e.D.fly||e.st!=='atk')e.x=clamp(e.x+d*(e.big?8:26),e.a,e.b);
+function foeHurt(e,n,d){e.hp-=n;e.fl=.12;const [x,y,w,h]=foeBox(e),cx=x+w/2,cy=y+h/2;if(!e.big)G.stop=Math.max(G.stop,.03);spark(cx,cy,8,G.b.d.c,340);G.fx.push({k:'cut',x:cx,y:cy,t:0,l:.18,r:rnd(-.6,.6)});sfx.hit();shake(3);charge();if(!e.D.fly||e.st!=='atk')e.x=clamp(e.x+d*(e.big?8:26),e.a,e.b);
  if(e.hp<=0){e.die=.45;e.dx=d*330;e.dy=-420;e.st='die';spark(cx,cy,22,'#0b0913',480);spark(cx,cy,16,G.b.d.c,520);fxa('spark',cx,cy,e.big?1.5:.9,.26,{c:1});if(e.big){shake(20);punch(.05,cx,cy);sfx.burst();say(e.elite?'سقط التابع المميز':'فُتح الباب',1.6);G.fx.push({k:'boom',x:cx,y:cy,t:0,l:.8})}else sfx.thud(cx);if(e.big||(G.p.hp<G.p.max&&Math.random()<.34))G.lv.hearts.push({x:cx,y:e.y-50,t:0})}
  else if(!e.big&&e.st==='wind'){e.st='rest';e.tm=.35}}
 function lvPower(){const p=G.p;if(p.pow<POW||G.big)return;p.pow=0;p.inv=Math.max(p.inv,.7);let x=p.x+p.f*190,y=p.y,m=560;for(const e of G.lv.foe){const d=Math.abs(e.x-p.x);if(e.hp>0&&d<m&&Math.abs(e.y-p.y)<260&&(e.x-p.x)*p.f>-60){m=d;x=e.x;y=e.y}}G.big={t:0,x,y,hit:0};G.slow=.1;sfx.power()}
@@ -1394,7 +1394,7 @@ const owlIm=new Image(),sleepIm=new Image(),mothIm=new Image(),ringIm=new Image(
 // ترتيب المراحل: الرنّان، المنارة (الماء)، الخباز، الساعة، الميزان، الخيّاطة، الأرنب، الملك المثقوب
 {const ORDER=['bell','light','oven','clock','scales','tailor','rabbit','king'],HP=BOSSES.map(b=>b.hp);BOSSES.sort((a,b)=>ORDER.indexOf(a.id)-ORDER.indexOf(b.id));BOSSES.forEach((b,i)=>b.hp=HP[i]);
  // الحفظ القديم: يبقى عدد المراحل المنتهية، ويبدأ الطريق الحالي من أوله
- try{if(!localStorage.getItem('np_ord2')){for(const n of[1,2,3]){localStorage.removeItem(`np_s${n}_cp`);const r=localStorage.getItem(`np_s${n}_road2`);if(r)localStorage.setItem(`np_s${n}_road2`,JSON.stringify(JSON.parse(r).filter(i=>i===0)))}localStorage.setItem('np_ord2','1')}}catch{}}
+ try{if(!localStorage.getItem('np_ord2')){for(const n of[1,2,3]){localStorage.removeItem(`np_s${n}_cp`);const r=localStorage.getItem(`np_s${n}_road2`);if(r)localStorage.setItem(`np_s${n}_road2`,JSON.stringify(JSON.parse(r).filter(i=>i===0)))}localStorage.setItem('np_ord2','1')}if(!localStorage.getItem('np_ord3')){for(const n of[1,2,3])if(JSON.parse(localStorage.getItem(`np_s${n}_cp`))?.[0]===0)localStorage.removeItem(`np_s${n}_cp`);localStorage.setItem('np_ord3','1')}}catch{}}
 // الزعيمان الجانبيان: دمهم، وصورتهم
 const SB={mothq:{n:'ملكة العث',hp:[48,32],c:'#c77bff',im:mothIm,w:96,h:60,key:'moth'},owl:{n:'بومة الأجراس',hp:[64,42],c:'#ffb428',im:owlIm,w:84,h:60,key:'owl'},ringer:{n:'قارع الأجراس',hp:[70,46],c:'#ff8a3c',im:ringIm,w:110,h:80,key:'ringer',side:1}};
 const owned=k=>!!store.get('own',{})[k],keep=k=>{const o=store.get('own',{});o[k]=1;store.set('own',o)};
@@ -1424,39 +1424,39 @@ function build(){const v={id:'bell',map:1,w:0,elite:null,gr:[],plats:[],trap:[],
  const foe=(t,dx,y,a,b,o={})=>{const D=FOE[t],hp=Math.round(D.hp*(o.big?3.5:1)*(G.easy?.7:1)),e={t,D,big:o.big,x:X0+dx,y,hx:X0+dx,a:X0+a+30,b:X0+b-30,f:-1,hp,max:hp,h:D.h*(o.big?1.75:1),st:'walk',tm:rnd(.2,1),n:0,step:rnd(0,90),oy:0,rot:0,fl:0};v.foe.push(e);return e};
  const zone=(name,len,fn,tint)=>{v.zones.push({x:X0,w:len,name,tint});fn(len);X0+=len};
  // ١: البداية، أعداء صغار قليلون
- zone('ساحة البئر',2400,()=>{land(0,560,2400);v.npc={x:820,y:560};mark(520,560);foe('imp',1150,560,950,1450);foe('imp',1620,560,1450,1850);foe('blob',2080,560,1850,2350);plat(1360,430,150);grub(1360,395)});
+ zone('ساحة البئر',2400,()=>{land(0,560,2400);v.npc={x:820,y:560};foe('imp',1150,560,950,1450);foe('imp',1620,560,1450,1850);foe('blob',2080,560,1850,2350);plat(1360,430,150);grub(1360,395)});
  // ٢: البومة
  zone('ساحة البومة',1400,()=>{land(0,560,1400);mark(110,560);arena(v,'owl',X0+260,X0+1250,560)},'rgba(120,80,200,.10)');
  // ٣: صغار بعد البومة
- zone('حيّ الأجراس',2400,()=>{land(0,560,2400);mark(120,560);foe('imp',520,560,300,800);foe('blob',900,560,650,1150);foe('moth',1300,560,1000,1650);trap('spike',1480,560,110);foe('imp',1800,560,1620,2050);foe('beetle',2180,560,1950,2380);plat(640,430,150);plat(860,310,130);grub(860,275)},'rgba(255,150,70,.07)');
+ zone('حيّ الأجراس',2400,()=>{land(0,560,2400);foe('imp',520,560,300,800);foe('blob',900,560,650,1150);foe('moth',1300,560,1000,1650);trap('spike',1480,560,110);foe('imp',1800,560,1620,2050);foe('beetle',2180,560,1950,2380);plat(640,430,150);plat(860,310,130);grub(860,275)},'rgba(255,150,70,.07)');
  // ٤: الهوّة، لا تُعبر إلا بالجرس
  zone('الهوّة',2450,()=>{land(0,560,500);v.pits.push([X0+500,X0+1550]);bell('a',440,470,{hint:1});bell('a',1660,470);for(const [x,y]of[[670,540],[935,490],[1195,520],[1400,560]])ghost('a',x,y,150);land(1550,560,900);foe('knight',2080,560,1850,2420);grub(1195,455)});
  // ٥: البرج
- zone('برج الأجراس',800,()=>{v.towers.push([X0-20,X0+800]);land(0,560,800);mark(40,560);plat(160,440,170);plat(430,320,170);bell('b',570,230);ghost('b',220,200,150);ghost('b',75,80,150);plat(300,-30,170);bell('c',160,-120);ghost('c',490,-130,150);ghost('c',705,-185,110);foe('knight',420,560,60,760);grub(300,-65)},'rgba(255,170,80,.06)');
+ zone('برج الأجراس',800,()=>{v.towers.push([X0-20,X0+800]);land(0,560,800);plat(160,440,170);plat(430,320,170);bell('b',570,230);ghost('b',220,200,150);ghost('b',75,80,150);plat(300,-30,170);bell('c',160,-120);ghost('c',490,-130,150);ghost('c',705,-185,110);foe('knight',420,560,60,760);grub(300,-65)},'rgba(255,170,80,.06)');
  // ٦: السطح، وطريق جانبي عالٍ لليرقات
- zone('السطح',2900,()=>{v.skies.push([X0,X0+2900]);land(0,-240,1300);mark(160,-240);bell('lift',60,-330,{big:1});foe('imp',520,-240,380,760);bell('n',700,-330);ghost('n',860,-360,140);ghost('n',690,-480,140);plat(1000,-560,260);grub(960,-595);grub(1050,-595);v.hearts.push({x:X0+1090,y:-600,t:0});
+ zone('السطح',2900,()=>{v.skies.push([X0,X0+2900]);land(0,-240,1300);bell('lift',60,-330,{big:1});foe('imp',520,-240,380,760);bell('n',700,-330);ghost('n',860,-360,140);ghost('n',690,-480,140);plat(1000,-560,260);grub(960,-595);grub(1050,-595);v.hearts.push({x:X0+1090,y:-600,t:0});
   foe('blob',1060,-240,850,1300);land(1600,-240,1300);foe('imp',1900,-240,1700,2150);foe('moth',2300,-240,2000,2600);trap('spike',2150,-240,100);foe('knight',2600,-240,2400,2880)});
  // ٧: منتصف الطريق، الزعيم الجانبي الثاني
  zone('ميدان القارع',1700,()=>{land(0,560,1700);mark(150,560);arena(v,'ringer',X0+340,X0+1480,560);grub(1600,520)},'rgba(255,90,40,.10)');
  // ٨: مقبرة الأجراس
- zone('مقبرة الأجراس',3300,()=>{land(0,560,1150);mark(110,560);foe('moth',420,560,200,700);trap('spike',600,560,100);foe('beetle',850,560,700,1100);plat(520,420,150);grub(520,385);
+ zone('مقبرة الأجراس',3300,()=>{land(0,560,1150);foe('moth',420,560,200,700);trap('spike',600,560,100);foe('beetle',850,560,700,1100);plat(520,420,150);grub(520,385);
   v.pits.push([X0+1150,X0+1950]);bell('d',1090,470);bell('d',2010,470);ghost('d',1300,520,140);ghost('d',1550,450,140);ghost('d',1800,520,140);grub(1550,415);
   land(1950,560,1350);foe('knight',2300,560,2150,2550);trap('pend',2700,560);foe('imp',2900,560,2750,3050);foe('blob',3130,560,3000,3280)},'rgba(70,200,140,.10)');
  // ٩: هاوية السلاسل، منصات تتحرك
- zone('هاوية السلاسل',2900,()=>{land(0,560,320);mark(140,560);v.pits.push([X0+320,X0+2250]);plat(520,540,160,80);plat(830,500,150);plat(1130,480,150,90);plat(1440,440,170);plat(1740,480,150,90);plat(2060,540,160);
+ zone('هاوية السلاسل',2900,()=>{land(0,560,320);v.pits.push([X0+320,X0+2250]);plat(520,540,160,80);plat(830,500,150);plat(1130,480,150,90);plat(1440,440,170);plat(1740,480,150,90);plat(2060,540,160);
   foe('moth',900,560,500,1300);foe('moth',1700,560,1350,2100);grub(830,300);grub(1440,405);land(2250,560,650);foe('imp',2600,560,2400,2850)},'rgba(40,160,210,.10)');
  // ١٠: السرداب، أرض منخفضة ونيران
  zone('سرداب المصاهر',3100,()=>{land(0,760,2500);mark(220,760);foe('blob',600,760,420,900);trap('jet',1000,760,90);foe('beetle',1300,760,1080,1600);trap('jet',1700,760,90);foe('knight',2000,760,1780,2300);plat(1180,640,150);plat(1420,520,130);grub(1420,485);grub(2380,720);
   land(2500,660,220);land(2720,560,380)},'rgba(255,80,20,.14)');
  // ١١: البرج المكسور
- zone('البرج المكسور',800,()=>{v.towers.push([X0-20,X0+800]);land(0,560,800);mark(40,560);plat(140,440,160);plat(390,330,150);plat(210,210,150,90);bell('e',560,120);ghost('e',470,90,140);ghost('e',280,-30,140);ghost('e',490,-130,140);ghost('e',700,-185,110);foe('imp',420,560,60,760);grub(210,175)},'rgba(150,110,220,.08)');
+ zone('البرج المكسور',800,()=>{v.towers.push([X0-20,X0+800]);land(0,560,800);plat(140,440,160);plat(390,330,150);plat(210,210,150,90);bell('e',560,120);ghost('e',470,90,140);ghost('e',280,-30,140);ghost('e',490,-130,140);ghost('e',700,-185,110);foe('imp',420,560,60,760);grub(210,175)},'rgba(150,110,220,.08)');
  // ١٢: الجسر العالي وحارسه
- zone('الجسر العالي',3200,()=>{v.skies.push([X0,X0+3200]);land(0,-240,600);mark(130,-240);foe('imp',420,-240,260,590);land(850,-240,500);foe('moth',1100,-240,880,1330);land(1600,-240,600);trap('pend',1900,-240);grub(1900,-280);land(2460,-240,740);const E=foe('knight',2850,-240,2480,3190,{big:1});E.elite=1;E.h*=1.15;E.hp=E.max=Math.round(E.max*1.6);v.elite=E});
+ zone('الجسر العالي',3200,()=>{v.skies.push([X0,X0+3200]);land(0,-240,600);foe('imp',420,-240,260,590);land(850,-240,500);foe('moth',1100,-240,880,1330);land(1600,-240,600);trap('pend',1900,-240);grub(1900,-280);land(2460,-240,740);const E=foe('knight',2850,-240,2480,3190,{big:1});E.elite=1;E.h*=1.15;E.hp=E.max=Math.round(E.max*1.6);v.elite=E});
  // ١٣: صمت، ثم الزعيم نائم
  zone('مخدع الرنّان',1900,()=>{land(0,160,1900);mark(260,160);plat(100,40,140);plat(270,-90,140);grub(520,120);v.sleep={x:X0+1500,y:160}},'rgba(40,10,6,.4)');
  // سرّ: منصات لا تظهر إلا لمن بقي له قلب واحد (في حيّ الأجراس)
  X0=v.zones[2].x;for(const [x,y]of[[1700,430],[1860,300],[1720,180]])ghost('pain',x,y,130);v.hearts.push({x:X0+1890,y:60,t:0},{x:X0+1950,y:60,t:0});X0=v.zones.at(-1).x+1900;
- v.w=X0;v.boss={hp:1};v.door={x:-9999,y:0};
+ v.grubs=v.grubs.filter((_,i)=>i%3===0);v.w=X0;v.boss={hp:1};v.door={x:-9999,y:0};
  if(owned('lift'))v.lift=makeLift(v);
  return v}
 const LIFT=[560,-240];
@@ -1542,7 +1542,7 @@ const d0=drawFoe;drawFoe=function(e){const B=SB[e.t];if(!B)return d0(e);if(!B.im
 const fh=foeHurt;foeHurt=function(e,n,d){const alive=e.hp>0;if(SB[e.t]&&e.st==='sleep'){e.st=SB[e.t].side?'walk':'fly';e.tm=.8;sfx.roar()}
  // الزعيم لا تزيحه الضربات
  const x=e.x;fh(e,n,d);if(!SB[e.t]||!alive)return;if(e.hp>0){e.x=x;return}
- const p=G.p;keep(SB[e.t].key);if(e.t==='owl'){p.max++;say('سقطت البومة. فُتح الطريق وزاد قلبك',2.6)}else{say((e.t==='ringer'?'سقط ':'سقطت ')+SB[e.t].n+'. فُتح الطريق',2.4);if(e.t==='ringer')addGrubs(2)}p.hp=p.max};
+ const p=G.p;keep(SB[e.t].key);if(e.t==='owl'){p.max++;say('سقطت البومة. فُتح الطريق وزاد قلبك',2.6)}else{say((e.t==='ringer'?'سقط ':'سقطت ')+SB[e.t].n+'. فُتح الطريق',2.4);}p.hp=p.max};
 
 /* ---------- رسم المكان ---------- */
 const box=(x,y,w,h,c)=>{X.fillStyle=c;X.fillRect(x,y,w,h)};
@@ -1614,7 +1614,7 @@ const dk=drawKeeper;drawKeeper=function(L){dk(L);if(!L.map||L.tut)return;const v
   else{const im=IM[G.b.d.id+1],h=G.b.d.h[0],bw=h*im.width/im.height,u=clamp((w-1.1)/.5,0,1);glow(S.x,S.y-h/2,360,G.b.d.c,.6);X.save();X.translate(S.x,S.y+4);X.scale(1,.55+.45*eOut(u));X.drawImage(im,-bw/2,-h,bw,h);X.restore()}}};
 
 /* ---------- اليرقات والحقيبة ---------- */
-const GMAX=9,grubs=()=>store.get('own',{}).grub||0,setG=n=>{const o=store.get('own',{});o.grub=clamp(n,0,GMAX);store.set('own',o)};
+const GMAX=5,grubs=()=>Math.min(GMAX,store.get('own',{}).grub||0),setG=n=>{const o=store.get('own',{});o.grub=clamp(n,0,GMAX);store.set('own',o)};
 addGrubs=n=>setG(grubs()+n);
 function larva(x,y,s,t){X.save();X.translate(x,y);X.scale(s,s);const seg=[[-16,0,8],[-6,0,9],[5,0,10]];
  seg.forEach(([dx,dy,r],i)=>{const w=Math.sin(t*6+i*1.4)*2.5;X.fillStyle='#12301c';X.beginPath();X.arc(dx,dy+w,r+3,0,TAU);X.fill();X.fillStyle=i%2?'#6fd84a':'#9cff66';X.beginPath();X.arc(dx,dy+w,r,0,TAU);X.fill()});
@@ -1622,7 +1622,7 @@ function larva(x,y,s,t){X.save();X.translate(x,y);X.scale(s,s);const seg=[[-16,0
 function eat(){const p=G.p;if(!p||!G.lv&&!G.b)return;if(!grubs())return say('لا يرقات في الحقيبة',1.2);if(p.hp>=p.max)return say('قلوبك كاملة',1.2);
  setG(grubs()-1);p.hp++;sfx.perfect();spark(p.x,p.y-50,18,'#9cff66',300);G.fx.push({k:'halo',x:p.x,y:p.y-50,t:0,l:.4,c:'#9cff66'});say('أكلت يرقة. عاد قلب',1.2)}
 // يرقات الطرق الأخرى: على مسافات متباعدة
-const g0=lvStart;lvStart=function(i,at){g0(i,at);const L=G.lv;if(!L.grubs){L.grubs=[];for(let x=1700;x<L.w-1500;x+=3800){const g=L.gr.find(g=>x>g.x+60&&x<g.x+g.w-60);if(g)L.grubs.push({x,y:g.y-40})}}};
+const g0=lvStart;lvStart=function(i,at){g0(i,at);const L=G.lv;if(!L.grubs){L.grubs=[];for(let x=1700;x<L.w-1500;x+=12000){const g=L.gr.find(g=>x>g.x+60&&x<g.x+g.w-60);if(g)L.grubs.push({x,y:g.y-40})}}};
 const gs=lvStep;lvStep=function(dt){gs(dt);const L=G.lv,p=G.p;if(!L||L.tut||!L.grubs||G.mode!=='play')return;
  for(const q of L.grubs)if(!q.got&&grubs()<GMAX&&Math.hypot(q.x-p.x,q.y-(p.y-45))<62){q.got=1;setG(grubs()+1);sfx.ui();spark(q.x,q.y,14,'#9cff66',240);
   if(!store.get('own',{}).gtip){const o=store.get('own',{});o.gtip=1;store.set('own',o);say('يرقة! كُلها بزر F لتعيد قلباً',2.6)}}};
@@ -1633,7 +1633,7 @@ const css=document.createElement('style');css.textContent='#eatbtn,#bagbtn{posit
 const mk=(id,t,fn)=>{const b=document.createElement('button');b.id=id;b.textContent=t;b.hidden=true;b.onclick=()=>{b.blur();audioOn();fn()};document.body.appendChild(b);return b};
 let back=null;
 function bagHTML(){const o=store.get('own',{}),n=grubs(),has=(window.SELL||[]).filter(it=>o[it[0]]).map(it=>`<div class="it"><span><b>${it[1]}</b><small>${it[2]}</small></span></div>`).join('');
- return`<div class="cup"><h2>الحقيبة</h2><div class="cards"><div class="card"><div class="it"><span><b>اليرقات المضيئة ×${n}</b><small>كل واحدة تعيد قلباً. تحمل تسعاً</small></span><button data-a="x:grub:eat" ${n&&G.p&&G.p.hp<G.p.max?'':'disabled'}>كُل واحدة</button></div></div><div class="card"><h3>أدواتك</h3>${has||'<p>لم تشترِ شيئاً بعد</p>'}</div></div><button data-a="x:bag:close">رجوع</button></div>`}
+ return`<div class="cup"><h2>الحقيبة</h2><div class="cards"><div class="card"><div class="it"><span><b>اليرقات المضيئة ×${n}</b><small>كل واحدة تعيد قلباً. تحمل خمساً</small></span><button data-a="x:grub:eat" ${n&&G.p&&G.p.hp<G.p.max?'':'disabled'}>كُل واحدة</button></div></div><div class="card"><h3>أدواتك</h3>${has||'<p>لم تشترِ شيئاً بعد</p>'}</div></div><button data-a="x:bag:close">رجوع</button></div>`}
 function openBag(){if(back||!G.p)return;back={mode:G.mode,html:scr.innerHTML,cls:scr.className,hidden:scr.hidden};if(G.mode==='play'){G.mode='pause';clearKeys()}document.body.classList.add('bagopen');UI.show(bagHTML(),'mid')}
 function closeBag(){const b=back;back=null;if(!b)return;document.body.classList.remove('bagopen');if(b.mode==='play'){G.mode='play';UI.hide()}else{G.mode=b.mode;UI.show(b.html,b.cls)}}
 const eb=mk('eatbtn','',()=>{if(G.mode==='play')eat()}),bb=mk('bagbtn','الحقيبة',openBag);
