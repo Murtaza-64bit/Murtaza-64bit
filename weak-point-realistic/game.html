@@ -155,7 +155,7 @@ function perf(ms){if(Q.off||ms>250)return;Q.sum+=ms;if(++Q.n<45)return;const a=Q
 </script>
 <script>/*engine.js*/
 // محرك اللعبة: العالم، البطل، المخاطر، الرسم، الصوت
-const W=1280,H=720,F=628,L0=50,R0=1230,PIXEL=.2; // اللعبة تُرسم صغيرة ثم تُكبَّر فتظهر مربعاتها
+const W=1280,H=720,F=628,L0=50,R0=1230,PIXEL=.3; // اللعبة تُرسم صغيرة ثم تُكبَّر فتظهر مربعاتها
 const cv=document.getElementById('c'),X=cv.getContext('2d');
 const IM={},rnd=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,TAU=Math.PI*2;
 const pick=a=>a[Math.floor(Math.random()*a.length)];
@@ -1718,7 +1718,7 @@ const db=drawShot;drawShot=function(s){if(s.kind!=='bomb')return db.apply(this,a
  X.fillStyle='#ffd45e';X.fillRect(-r*.6,-5,r*1.2,8);X.fillStyle='#14101c';X.fillRect(-5,-r-9,10,10);X.fillStyle=blink?'#fff':'#ffd45e';X.fillRect(-7,-r-22,14,13);X.restore()};
 
 // ربط المراحل: لا شاشة بين مرحلة وأخرى، بل ينزلق المكان القديم ويظهر الجديد
-const snap=()=>{const c=document.createElement('canvas');c.width=X.canvas.width;c.height=X.canvas.height;c.getContext('2d').drawImage(X.canvas,0,0);return c};
+const snap=()=>{const c=document.createElement('canvas');c.width=X.canvas.width;c.height=X.canvas.height;const g=c.getContext('2d');if(window.world3d?.active())g.drawImage(world3d.canvas,0,0,c.width,c.height);g.drawImage(X.canvas,0,0);return c};
 const slide=im=>{G.link={im,t:performance.now()}};
 const rd=render;render=function(){rd.apply(this,arguments);const l=G.link;if(!l)return;const q=clamp((performance.now()-l.t)/1500,0,1);if(q>=1){G.link=null;return}
  const e=q*q*(3-2*q),w=l.im.width,h=l.im.height,cut=Math.round(e*w),soft=Math.min(Math.round(w*.16),w-cut),solid=w-cut-soft;
@@ -1843,6 +1843,141 @@ const decorate=()=>{if(scr.hidden||scr.querySelector('.gm'))return;const title=s
  d.innerHTML=`<div style="color:#ffd45e">الذكريات ${memories()} من 8 · الفوانيس ${lanCount()} من 40 · الإنجازات ${n} من ${Object.keys(ACH).length}</div>`+(pause?`<details><summary style="cursor:pointer;color:#7dffb0">قلبك وإنجازاتك</summary><div style="max-height:30vh;overflow:auto"><div style="margin-top:6px">${GIFT.map((q,i)=>`<div style="color:${gift(i)?'#7dffb0':'#8d88a8'}">${gift(i)?'♥':'♡'} <b>${q[0]}</b>: ${q[1]}${gift(i)?'':' (اهزم '+BOSSES[i].name+')'}</div>`).join('')}</div><div style="color:#ffd45e">الطريق الثالث: ${Math.min(lanCount(),NEED)} من ${NEED} فانوساً</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 16px;margin-top:6px">${Object.entries(ACH).map(([k,[t,how,g]])=>`<div style="opacity:${a[k]?1:.55}">${a[k]?'★':'☆'} <b>${t}</b>: ${how} (+${g})</div>`).join('')}</div></div></details>`:'');
  scr.appendChild(d)};
 new MutationObserver(decorate).observe(scr,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']});decorate();
+})();
+/* ---------- عالم خلفي ثلاثي الأبعاد متحرك خلف طبقة البكسل ---------- */
+(()=>{
+const cv=X.canvas,bg=document.createElement('canvas');bg.width=960;bg.height=540;bg.id='w3d';
+bg.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+const gl=bg.getContext('webgl',{antialias:true,alpha:false,preserveDrawingBuffer:true,powerPreference:'high-performance'});if(!gl)return;
+cv.before(bg);cv.style.position='relative';document.getElementById('stage').style.background='#000';
+let dead=false,on=store.get('bg3d',1);bg.hidden=!on;bg.addEventListener('webglcontextlost',e=>{e.preventDefault();dead=true;bg.hidden=true});
+
+const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(o));return o};
+const prog=(v,f)=>{const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,v));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,f));gl.linkProgram(p);const u={};for(let i=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i--;){const n=gl.getActiveUniform(p,i).name;u[n]=gl.getUniformLocation(p,n)}return{p,u}};
+const main=prog(`attribute vec3 a,n;uniform mat4 P,M;uniform float T,wave;varying vec3 vn,vw;
+void main(){vec4 w=M*vec4(a,1.);vec3 nn=mat3(M)*n;
+ if(wave>0.){float k=w.x*.55+T*1.7,j=w.z*.8+T*1.2;w.y+=(sin(k)+sin(j))*wave;nn=vec3(-cos(k)*.55*wave*3.,1.,-cos(j)*.8*wave*3.);}
+ vw=w.xyz;vn=nn;gl_Position=P*w;}`,
+`precision mediump float;uniform vec3 col,fog,lit,rim,eye;uniform float em,al,far;varying vec3 vn,vw;
+void main(){vec3 n=normalize(vn),v=normalize(eye-vw);float d=max(dot(n,normalize(vec3(-.4,.8,.5))),0.),r=pow(1.-abs(dot(n,v)),2.5);
+ vec3 c=col*(.34+lit*d*1.05)+rim*r*.55;c=mix(c,col*1.5,em);float f=clamp((distance(eye,vw)-14.)/far,0.,.92)*(1.-em*.6);gl_FragColor=vec4(mix(c,fog,f),al);}`);
+const sky=prog(`attribute vec2 a;varying vec2 q;void main(){q=a*.5+.5;gl_Position=vec4(a,.999,1.);}`,
+`precision mediump float;uniform vec3 top,fog,orb;uniform vec3 pos;uniform float T;varying vec2 q;
+float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}
+void main(){vec3 c=mix(fog,top,smoothstep(.3,1.,q.y));c=mix(c,fog*.45,smoothstep(.32,0.,q.y));
+ float d=length((q-pos.xy)*vec2(1.78,1.));c+=orb*(smoothstep(pos.z,pos.z-.006,d)*.85+.32*exp(-d*7.));
+ float cl=sin(q.x*9.+T*.06+sin(q.y*13.))*sin(q.y*17.-T*.04+sin(q.x*6.));c+=fog*smoothstep(.2,.9,cl)*.22*smoothstep(.35,.8,q.y);
+ vec2 g=floor(q*vec2(190.,106.));float s=h(g);if(s>.992&&q.y>.5)c+=orb*(.35+.35*sin(T*2.+s*400.));
+ gl_FragColor=vec4(c,1.);}`);
+const buf=d=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(d),gl.STATIC_DRAW);return b};
+const quad=buf([-1,-1,3,-1,-1,3]),aPos=gl.getAttribLocation(main.p,'a'),aNor=gl.getAttribLocation(main.p,'n'),aSky=gl.getAttribLocation(sky.p,'a');
+
+// ---------- المجسمات ----------
+const mesh=tris=>{const d=[];for(const[a,b,c]of tris){const u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[c[0]-a[0],c[1]-a[1],c[2]-a[2]],n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];if(Math.hypot(...n)<1e-9)continue;for(const p of[a,b,c])d.push(...p,...n)}return{b:buf(d),n:d.length/6}};
+// تدوير مقطع حول المحور: منه الأسطوانة والمخروط والكرة والحلقة والجرس
+const lathe=(prof,seg=12)=>{const t=[],at=([r,y],i)=>{const a=i/seg*Math.PI*2;return[Math.cos(a)*r,y,-Math.sin(a)*r]};for(let j=0;j<prof.length-1;j++)for(let i=0;i<seg;i++){const a=at(prof[j],i),b=at(prof[j],i+1),c=at(prof[j+1],i+1),d=at(prof[j+1],i);t.push([a,b,c],[a,c,d])}return mesh(t)};
+const box=(()=>{const t=[],f=(a,b,c,d)=>t.push([a,b,c],[a,c,d]),p=(x,y,z)=>[x*.5,y*.5,z*.5];f(p(-1,-1,1),p(1,-1,1),p(1,1,1),p(-1,1,1));f(p(1,-1,-1),p(-1,-1,-1),p(-1,1,-1),p(1,1,-1));f(p(1,-1,1),p(1,-1,-1),p(1,1,-1),p(1,1,1));f(p(-1,-1,-1),p(-1,-1,1),p(-1,1,1),p(-1,1,-1));f(p(-1,1,1),p(1,1,1),p(1,1,-1),p(-1,1,-1));f(p(-1,-1,-1),p(1,-1,-1),p(1,-1,1),p(-1,-1,1));return mesh(t)})();
+const cyl=lathe([[0,0],[.5,0],[.5,1],[0,1]]),cone=lathe([[0,0],[.5,0],[0,1]]),ball=lathe([[0,-.5],[.35,-.36],[.5,0],[.35,.36],[0,.5]],10),
+ ring=lathe([...Array(9)].map((_,i)=>{const a=i/8*Math.PI*2;return[1+Math.cos(a)*.13,Math.sin(a)*.13]}),28),
+ bellM=lathe([[1.05,0],[.88,.12],[.7,.5],[.6,1.15],[.42,1.45],[0,1.55]],16),
+ plane=(()=>{const t=[],N=48,M=20,p=(i,j)=>[i/N-.5,0,j/M-.5];for(let i=0;i<N;i++)for(let j=0;j<M;j++)t.push([p(i,j),p(i,j+1),p(i+1,j+1)],[p(i,j),p(i+1,j+1),p(i+1,j)]);return mesh(t)})();
+
+// ---------- المصفوفات ----------
+const I=()=>[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
+const mul=(a,b)=>{const o=new Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o};
+const Tm=(x,y,z)=>{const m=I();m[12]=x;m[13]=y;m[14]=z;return m},Sm=(x,y,z)=>{const m=I();m[0]=x;m[5]=y;m[10]=z;return m};
+const Rx=a=>{const m=I(),c=Math.cos(a),s=Math.sin(a);m[5]=c;m[6]=s;m[9]=-s;m[10]=c;return m},Ry=a=>{const m=I(),c=Math.cos(a),s=Math.sin(a);m[0]=c;m[2]=-s;m[8]=s;m[10]=c;return m},Rz=a=>{const m=I(),c=Math.cos(a),s=Math.sin(a);m[0]=c;m[1]=s;m[4]=-s;m[5]=c;return m};
+const M=(...m)=>m.reduce(mul);
+let add=[];
+const draw=(g,m,col,em=0,al=1,wave=0)=>{gl.bindBuffer(gl.ARRAY_BUFFER,g.b);const a=aPos,n=aNor;gl.enableVertexAttribArray(a);gl.enableVertexAttribArray(n);gl.vertexAttribPointer(a,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(n,3,gl.FLOAT,false,24,12);
+ gl.uniformMatrix4fv(main.u.M,false,m);gl.uniform3fv(main.u.col,col);gl.uniform1f(main.u.em,em);gl.uniform1f(main.u.al,al);gl.uniform1f(main.u.wave,wave);gl.drawArrays(gl.TRIANGLES,0,g.n)};
+const glowAt=(g,m,col,al)=>add.push([g,m,col,al]);   // أضواء شفافة تُرسم في الآخر
+const hex=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)/255);
+const rn=i=>{const k=Math.sin(i*127.1+11.7)*43758.5;return k-Math.floor(k)};
+let T=0,CX=0;
+// عناصر تتكرر بلا نهاية على طول الطريق
+const row=(n,span,z,f,seed=0)=>{for(let i=0;i<n;i++){const x=(((i*span/n+rn(i+seed)*span/n*.5-CX*1)%span)+span)%span-span/2;f(x,z,i,rn(i+seed+7),rn(i+seed+19))}};
+const motes=(n,col,sp,sz,em=1,seed=0)=>{for(let i=0;i<n;i++){const d=rn(i+seed),x=((rn(i+3+seed)*44+T*sp[0]-CX+Math.sin(T+i)*.4)%44+44)%44-22,y=((rn(i+9+seed)*14+T*sp[1]*(.6+d))%14+14)%14,z=-2-rn(i+5+seed)*14;draw(box,M(Tm(x,y,z),Rz(T*2+i),Sm(sz[0],sz[1],sz[0])),col,em)}};
+const pillar=(x,z,h,r,c,cap)=>{draw(cyl,M(Tm(x,0,z),Sm(r,h,r)),c);draw(box,M(Tm(x,h,z),Sm(r*1.5,.4,r*1.5)),cap||c);draw(box,M(Tm(x,.2,z),Sm(r*1.4,.4,r*1.4)),cap||c)};
+const gear=(x,y,z,R,a,c)=>{const base=M(Tm(x,y,z),Rz(a));draw(ring,M(base,Rx(Math.PI/2),Sm(R,R*1.6,R)),c);for(let i=0;i<12;i++)draw(box,M(base,Rz(i*Math.PI/6),Tm(0,R*1.2,0),Sm(R*.22,R*.24,R*.25)),c);for(let i=0;i<3;i++)draw(box,M(base,Rz(i*Math.PI/3),Sm(R*.14,R*1.9,R*.14)),c);draw(ball,M(base,Sm(R*.4,R*.4,R*.4)),[.9,.7,.3],.3)};
+const floor=(c,y=0)=>draw(box,M(Tm(0,y-1,-22),Sm(90,2,48)),c);
+
+// ---------- العوالم الثمانية ----------
+const W3={
+ bell:{top:'#0b0a26',fog:'#34306e',orb:'#cfd8ff',lit:'#b9b4ff',rim:'#7a6cff',pos:[.78,.8,.09],run(){floor(hex('#1d1a3c'));
+  row(9,63,-13,(x,z)=>{pillar(x,z,9,1.2,hex('#4b4680'),hex('#6a63a8'));draw(ring,M(Tm(x+3.5,8.4,z),Rx(Math.PI/2),Sm(3.4,1.4,3.4)),hex('#3d3970'))});
+  row(5,60,-8,(x,z,i,r)=>{const a=Math.sin(T*1.5+i*2)*.34,h=M(Tm(x,8.6+r,z),Rz(a));draw(box,M(h,Tm(0,-.9,0),Sm(.1,2.2,.1)),hex('#2a2648'));draw(bellM,M(h,Tm(0,-3.6,0),Sm(1.1,1.2,1.1)),hex('#c99a3c'),.12);draw(ball,M(h,Tm(Math.sin(T*1.5+i*2+1)*.3,-3.7,0),Sm(.45,.45,.45)),hex('#ffd477'),.6)},3);
+  row(10,80,-30,(x,z,i,r)=>{draw(box,M(Tm(x,3+r*3,z),Sm(3,6+r*6,3)),hex('#27235a'));draw(cone,M(Tm(x,6+r*6,z),Sm(4.2,4,4.2)),hex('#211d50'));draw(box,M(Tm(x,4+r*4,z+1.6),Sm(.6,1,.1)),hex('#ffd27a'),1)},5);
+  motes(40,hex('#d8c8ff'),[.15,.35],[.06,.06])}},
+ light:{top:'#031428',fog:'#14506e',orb:'#d6fbff',lit:'#9fe4ff',rim:'#35c8e0',pos:[.2,.8,.1],run(){draw(plane,M(Tm(0,1.1,-22),Sm(90,1,34)),hex('#11607e'),0,1,.22);
+  row(4,66,-15,(x,z,i,r)=>{const m=M(Tm(x,2+Math.sin(T*1.1+i)*.3,z),Rz(Math.sin(T*.8+i*3)*.09+(r-.5)*.25));draw(box,M(m,Tm(0,.6,0),Sm(6,1.4,2)),hex('#3a2c3a'));draw(box,M(m,Tm(3.3,1,0),Rz(.7),Sm(2,.8,1.6)),hex('#3a2c3a'));for(const s of[-1.4,1.4]){draw(box,M(m,Tm(s,4,0),Sm(.18,6,.18)),hex('#55414a'));draw(box,M(m,Tm(s+.9,4.6,0),Ry(Math.sin(T*2+s)*.4),Sm(1.9,2.4,.08)),hex('#8fa8b8'))}},2);
+  row(2,70,-26,(x,z)=>{draw(cone,M(Tm(x,-1,z),Sm(9,4,7)),hex('#163247'));for(let k=0;k<5;k++)draw(cyl,M(Tm(x,1.6+k*1.5,z),Sm(2.4-k*.2,1.5,2.4-k*.2)),hex(k%2?'#c8485a':'#d8e4ee'));draw(ball,M(Tm(x,9.8,z),Sm(1.5,1.5,1.5)),hex('#fff2b0'),1);
+   for(const s of[0,Math.PI])glowAt(box,M(Tm(x,9.8,z),Ry(T*.9+s),Rz(-.05),Tm(9,0,0),Sm(18,.9,.9)),hex('#fff0a8'),.16)},4);
+  motes(70,hex('#a9dcef'),[-1.2,-9],[.025,.5])}},
+ oven:{top:'#1a0608',fog:'#6a2410',orb:'#ff8a3c',lit:'#ffb07a',rim:'#ff5a1c',pos:[.5,.3,.16],run(){floor(hex('#2a100c'));
+  row(14,64,-11,(x,z,i,r,q)=>draw(cone,M(Tm(x,0,z-q*5),Sm(1.4+r*2,2+q*4,1.4+r*2)),hex('#5a2618')),1);
+  row(14,64,-16,(x,z,i,r,q)=>draw(cone,M(Tm(x,13,z-q*4),Rx(Math.PI),Sm(1.2+r*2,2+q*4,1.2+r*2)),hex('#42180f')),8);
+  row(4,60,-14,(x,z,i)=>{draw(box,M(Tm(x,2.4,z),Sm(5,5,3)),hex('#7a3a28'));draw(cyl,M(Tm(x+1.4,4.8,z),Sm(1.2,6,1.2)),hex('#55281c'));const f=.9+Math.sin(T*9+i*5)*.12;draw(box,M(Tm(x,1.7,z+1.52),Sm(2.6*f,2.4,.1)),hex('#ff9a2c'),1);glowAt(ball,M(Tm(x,1.7,z+2),Sm(5*f,4*f,1)),hex('#ff6a18'),.22);
+   for(let k=0;k<4;k++){const u=(T*.35+k/4+i*.13)%1;glowAt(ball,M(Tm(x+1.4+Math.sin(u*5+i)*.6,10.8+u*3,z),Sm(1+u*2,1+u*2,1+u*2)),hex('#5a4448'),.35*(1-u))}},6);
+  draw(plane,M(Tm(0,.18,-26),Sm(90,1,10)),hex('#ff5a14'),.85,1,.12);motes(70,hex('#ffb04a'),[.3,1.6],[.07,.07])}},
+ clock:{top:'#070d1e',fog:'#1f3a66',orb:'#e8eeff',lit:'#a8c4ff',rim:'#4a7cff',pos:[.5,.74,.15],run(){floor(hex('#141e38'));
+  row(6,66,-14,(x,z,i,r)=>gear(x,3+r*5,z,2+r*1.4,T*(i%2?.5:-.4),hex(i%2?'#b08a46':'#6a7cae')),2);
+  row(8,72,-22,(x,z,i,r)=>gear(x,2+r*8,z,3+r*2,T*(i%2?-.18:.22),hex('#33497a')),9);
+  row(4,56,-7,(x,z,i)=>{const h=M(Tm(x,11,z),Rz(Math.sin(T*2+i*1.7)*.38));draw(box,M(h,Tm(0,-3,0),Sm(.12,6,.12)),hex('#8a92b4'));draw(cyl,M(h,Tm(0,-6.2,-.1),Rx(Math.PI/2),Sm(1.3,.25,1.3)),hex('#e0b458'),.15)},4);
+  row(3,66,-18,(x,z)=>{pillar(x,z,12,2.6,hex('#2c3e6a'),hex('#48609a'));const c=M(Tm(x,8.5,z+1.5),Rx(Math.PI/2));draw(cyl,M(c,Sm(3.6,.2,3.6)),hex('#e6ecff'),.35);for(const [len,sp]of[[1.5,.6],[1,.05]])draw(box,M(Tm(x,8.5,z+1.9),Rz(-T*sp),Tm(0,len/2,0),Sm(.15,len,.1)),hex('#14182c'))},5);
+  motes(30,hex('#bcd0ff'),[.1,.2],[.05,.05])}},
+ scales:{top:'#1c1208',fog:'#6e5228',orb:'#ffe9a8',lit:'#ffe2a0',rim:'#ffbe3c',pos:[.5,.82,.11],run(){floor(hex('#3a2a18'));
+  row(10,70,-13,(x,z)=>pillar(x,z,10,1.3,hex('#b8a27a'),hex('#d8c498')),0);row(12,80,-24,(x,z)=>pillar(x,z,12,1.6,hex('#6e5a38')),3);
+  draw(box,M(Tm(0,11.6,-13),Sm(90,1.4,2)),hex('#8a7448'));
+  row(3,60,-9,(x,z,i)=>{const a=Math.sin(T*.9+i*2)*.22,h=M(Tm(x,7,z),Rz(a));draw(cyl,M(Tm(x,0,z),Sm(.4,7,.4)),hex('#c8963c'));draw(box,M(h,Sm(6,.22,.22)),hex('#e8b44c'),.15);draw(ball,M(Tm(x,7,z),Sm(.7,.7,.7)),hex('#ffe08a'),.5);
+   for(const s of[-3,3]){const px=x+Math.cos(a)*s,py=7+Math.sin(a)*s;for(const d of[-.8,.8])draw(box,M(Tm(px+d/2,py-1.3,z),Rz(d*.3),Sm(.06,2.7,.06)),hex('#8a6a30'));draw(cyl,M(Tm(px,py-2.9,z),Sm(2.1,.28,2.1)),hex('#e8b44c'),.1)}},5);
+  motes(34,hex('#ffe08a'),[.1,-.5],[.07,.07])}},
+ tailor:{top:'#190a20',fog:'#55285e',orb:'#ffd6ea',lit:'#ffc2e0',rim:'#ff4a8a',pos:[.18,.78,.08],run(){floor(hex('#2a1432'));
+  row(6,66,-13,(x,z,i,r)=>{const m=M(Tm(x,2.2+r,z),Rz((r-.5)*.5),Ry(T*.6+i));draw(cyl,M(m,Tm(0,-1.7,0),Sm(2.4,3.4,2.4)),hex(['#c83a5c','#3a6ac8','#3aa88a'][i%3]));for(const y of[-2,1.7])draw(cyl,M(m,Tm(0,y,0),Sm(3.4,.4,3.4)),hex('#c8a070'));for(let k=0;k<4;k++)draw(ring,M(m,Tm(0,-1.2+k*.8,0),Sm(1.2,.5,1.2)),hex('#ffd0dc'))},1);
+  row(16,64,-8,(x,z,i,r,q)=>{const a=Math.sin(T*1.1+i)*.08;const h=M(Tm(x,13,z-q*8),Rz(a));draw(box,M(h,Tm(0,-2-r*3,0),Sm(.05,4+r*6,.05)),hex('#ff8ab0'),.5);if(i%3===0)draw(cone,M(h,Tm(0,-4-r*6,0),Rx(Math.PI),Sm(.3,2.4,.3)),hex('#e8ecf8'),.25)},4);
+  row(5,75,-24,(x,z,i,r)=>{const c=M(Tm(x,4+r*6,z),Rx(Math.PI/2),Ry(T*.2+i));draw(cyl,M(c,Sm(5,.6,5)),hex('#6a3a78'));for(const[a,b]of[[-.7,-.7],[.7,-.7],[-.7,.7],[.7,.7]])draw(cyl,M(c,Tm(a,-.05,b),Sm(.7,.75,.7)),hex('#220e2a'))},6);
+  motes(34,hex('#f4e4ff'),[-.5,-.5],[.03,.4])}},
+ rabbit:{top:'#22040c',fog:'#7a1830',orb:'#ff9aa8',lit:'#ffb0b8',rim:'#ff3a5a',pos:[.68,.72,.14],run(){floor(hex('#2c0a14'));
+  row(6,66,-12,(x,z,i,r)=>{const y=5+r*3+Math.sin(T*1.3+i*2)*.6,m=M(Tm(x,y,z),Ry(Math.sin(T*.7+i)*.7),Rz(Math.sin(T+i)*.2));draw(cyl,M(m,Rx(Math.PI/2),Tm(0,-.2,0),Sm(3,.4,3)),hex('#f0e0c0'),.2);draw(ring,M(m,Rx(Math.PI/2),Sm(1.6,2.2,1.6)),hex('#e8b44c'),.2);draw(ring,M(m,Tm(0,2,0),Rx(Math.PI/2),Sm(.4,1.4,.4)),hex('#e8b44c'));for(const[len,sp]of[[1.2,3+i%3],[.8,.4]])draw(box,M(m,Tm(0,0,.25),Rz(-T*sp),Tm(0,len/2,0),Sm(.13,len,.08)),hex('#2a0c10'))},2);
+  row(12,64,-10,(x,z,i,r,q)=>{const h=1+r*2.5,s=1+Math.sin(T*2+i)*.04;draw(cyl,M(Tm(x,0,z-q*6),Sm(.5+r*.4,h,.5+r*.4)),hex('#e8c8c8'));draw(lathe_cap,M(Tm(x,h,z-q*6),Sm((1.6+r*1.8)*s,1+r,(1.6+r*1.8)*s)),hex(i%2?'#c81e3c':'#8a2a6a'),.12)},5);
+  row(9,80,-26,(x,z,i,r)=>{draw(box,M(Tm(x,3+r*2,z),Rz((r-.5)*.4),Sm(2.6,8+r*5,2)),hex('#4a0e20'))},8);
+  motes(50,hex('#ff7a90'),[-1,-1.2],[.14,.08])}},
+ king:{top:'#0c0a12',fog:'#3a3448',orb:'#b88cff',lit:'#c8c0e8',rim:'#8a4aff',pos:[.5,.76,.17],run(){floor(hex('#191622'));
+  row(8,72,-15,(x,z,i,r)=>{const h=6+r*5;draw(cyl,M(Tm(x,0,z),Sm(3,h,3)),hex('#3c364e'));draw(cone,M(Tm(x,h,z),Sm(3.8,4,3.8)),hex('#221c34'));for(let k=0;k<2;k++)draw(box,M(Tm(x,h*.45+k*1.8,z+1.5),Sm(.5,1,.1)),hex('#c890ff'),1)},2);
+  row(6,60,-9,(x,z,i)=>{for(let k=0;k<6;k++){const a=Math.sin(T*2-k*.7+i)*.09*k;draw(box,M(Tm(x+a*1.4,9.5-k*.75,z+Math.sin(T*2.4-k+i)*.08*k),Rz(a*.4),Sm(1.8-(k>4?.5:0),.8,.08)),hex(k%2?'#6a1638':'#7c1c44'))}draw(box,M(Tm(x,10,z),Sm(2.3,.2,.2)),hex('#c8a050'),.2)},4);
+  row(10,60,-6,(x,z,i,r,q)=>draw(cone,M(Tm(x,3+r*7+Math.sin(T+i)*.5,z-q*8),Rx(T*.5+i),Rz(T*.3+i*2),Sm(.35,1+q,.35)),hex('#9a86d8'),.45),7);
+  motes(40,hex('#b8b0d8'),[.4,.6],[.08,.08])}}
+};
+const lathe_cap=lathe([[.5,0],[.46,.2],[.3,.42],[0,.52]],12);
+
+// ---------- الإطار ----------
+let drawn=false,maxW=960,prev=0,ema=16,slow=0;
+// إن ثقل الإطار على الجهاز صغّر دقة العالم وحده
+const pace=()=>{const now=performance.now(),d=now-prev;prev=now;if(d>200)return;ema+=(d-ema)*.05;if(ema>24&&maxW>480){if(++slow>90){maxW=Math.round(maxW*.75);slow=0;ema=16}}else slow=0};
+const frame=(id,cx,cy)=>{const w=W3[id];T=G.t||0;CX=cx*.006;pace();
+ const cssW=Math.min(maxW,Math.max(480,Math.round(cv.clientWidth*(devicePixelRatio||1))));if(bg.width!==cssW){bg.width=cssW;bg.height=Math.round(cssW*9/16)}
+ gl.viewport(0,0,bg.width,bg.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.useProgram(sky.p);gl.bindBuffer(gl.ARRAY_BUFFER,quad);const a=aSky;
+ for(let i=0;i<4;i++)gl.disableVertexAttribArray(i);gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
+ gl.uniform3fv(sky.u.top,hex(w.top));gl.uniform3fv(sky.u.fog,hex(w.fog));gl.uniform3fv(sky.u.orb,hex(w.orb));gl.uniform3fv(sky.u.pos,w.pos);gl.uniform1f(sky.u.T,T);gl.drawArrays(gl.TRIANGLES,0,3);
+ gl.enable(gl.DEPTH_TEST);gl.useProgram(main.p);
+ const f=1/Math.tan(25*Math.PI/180),n=.5,far=120,eye=[Math.sin(T*.25)*.25,3.2+(cy||0)*.004,14];
+ const P=[f*9/16,0,0,0, 0,f,0,0, 0,.36,(far+n)/(n-far),-1, 0,0,2*far*n/(n-far),0];
+ gl.uniformMatrix4fv(main.u.P,false,mul(P,Tm(-eye[0],-eye[1],-eye[2])));gl.uniform1f(main.u.T,T);gl.uniform3fv(main.u.eye,eye);gl.uniform3fv(main.u.fog,hex(w.fog));gl.uniform3fv(main.u.lit,hex(w.lit));gl.uniform3fv(main.u.rim,hex(w.rim));gl.uniform1f(main.u.far,34);
+ add=[];w.run();
+ gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);for(const[g,m,c,al]of add)draw(g,m,c,1,al);gl.depthMask(true)};
+
+// تُستبدل صورة الخلفية المسطحة وحدها بالعالم المجسم؛ الأرض وكل ما فوقها يبقى بكسل
+const di=X.drawImage;X.drawImage=function(im,...a){
+ if(on&&!dead&&((a.length===8&&a[2]===1920&&a[3]===935&&a[6]>1400)||(a.length===4&&a[2]===W+32))){const id=G.lv?.id||G.b?.d.id;
+  if(W3[id]&&im===IM['bg_'+id]){if(!drawn){drawn=true;frame(id,G.lv?G.lv.cx:-(G.cx||0)*8,G.lv?G.lv.cy-60:0);this.save();this.setTransform(1,0,0,1,0,0);this.clearRect(0,0,cv.width,cv.height);this.restore();bg.hidden=false}return}}
+ return di.call(this,im,...a)};
+const rd=render;render=function(){drawn=false;return rd.apply(this,arguments)};
+window.world3d={canvas:bg,active:()=>on&&!dead&&!bg.hidden};
+
+// زر في قائمة التوقف لمن يريد الخلفية القديمة (أو هاتف ضعيف)
+new MutationObserver(()=>{if(scr.hidden||scr.querySelector('.w3')||!/توقف مؤقت/.test(scr.textContent))return;const b=document.createElement('button');b.className='w3';const label=()=>b.textContent=on?'الخلفية: ثلاثية الأبعاد':'الخلفية: مسطحة';label();
+ b.style.cssText='display:block;margin:6px auto';b.onclick=e=>{e.stopPropagation();on=on?0:1;store.set('bg3d',on);bg.hidden=!on;label();render()};scr.appendChild(b)}).observe(scr,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']});
 })();
 /* ---------- كاشف التعليق: اللعبة لا تموت عند الخطأ، وتكتب السبب على الشاشة ---------- */
 (()=>{
