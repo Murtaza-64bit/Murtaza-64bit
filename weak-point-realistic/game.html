@@ -1652,6 +1652,10 @@ addEventListener('keydown',e=>{if(back){if(e.code==='Escape'||e.code==='KeyI'){e
 const add=(t,art,base,o)=>{const A=ART[art],i=new Image();i.own=1;i.src=A.src;IM['u_'+t]=i;FOE[t]={...FOE[base],h:A.h*5,...o};
  const f=j=>[j%A.n*A.w,0,A.w,A.h,A.w/2];FOES[t]={own:1,im:'u_'+t,h:A.h,f:A.n>2?[f(0),f(1),f(2),f(1)]:[f(0),f(1),f(0),f(1)]}};
 add('pill','beetle','imp',{hp:2,sp:95,ag:190});add('crow','crow','moth');add('bat','bat','moth',{hp:3,r:430});
+// هجوم أسرع: تهيؤ أقصر (ويبقى مرئياً) واستراحة أقصر
+for(const t in FOE){const D=FOE[t];if(D.w){D.w=Math.max(.24,D.w*.6);D.z*=.5}}
+// والزعماء الجانبيون كذلك
+const fs=foeStep;foeStep=function(e,dt){fs.apply(this,arguments);if(e.t==='mini'||FOES[e.t]||e.hp<=0)return;if(e.st==='rest'||e.st==='walk'||e.st==='fly')e.tm-=dt*.9;else if(e.st==='wind')e.tm-=dt*.45};
 
 // التدرج: الخنفساء من المرحلة الأولى، والغراب من البحر، والخفاش من الفرن، ونسبتهم تزيد
 const SHARE=[.3,.45,.55,.6,.65,.7,.75,.8];
