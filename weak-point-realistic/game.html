@@ -1442,7 +1442,12 @@ function build(){const v={id:'bell',map:1,w:8700,elite:null,gr:[],plats:[],trap:
 const LIFT=[560,-240];
 function makeLift(v){const q={x:4610,y:LIFT[0],w:120,y0:LIFT[0],vx:0,a:4610,b:4610,lv:1,lift:1,t:0};v.plats.push(q);return q}
 const b0=lvBuild;lvBuild=function(id){if(id==='bell')return build();const v=b0(id);if(id==='tailor'){v.arenas=[];arena(v,'mothq',480,1420,560)}return v};
-const s0=lvStart;lvStart=function(i,at){s0(i,at);const L=on();if(!L)return;lvDecor(L);L.things=[];L.zone=-1};
+const s0=lvStart;lvStart=function(i,at){s0(i,at);
+ // حفظٌ يقع بعد زعيم لم يُهزم يرجع إلى آخر حفظ قبل ساحته
+ for(const g of G.lv.arenas||[])if(G.p.x>g.x0){s0(i,G.lv.mark.filter(q=>q.x<g.x0).length);break}
+ const L=on();if(!L)return;lvDecor(L);L.things=[];L.zone=-1;
+ // من حفظ في المخدع فقد هزم حارس السطح، فلا يعود
+ const E=L.elite;if(E&&G.p.x>E.b+40){L.foe=L.foe.filter(e=>e!==E);E.hp=0}};
 
 /* ---------- الأجراس تُرن بالسيف ---------- */
 const GT=8;
