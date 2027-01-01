@@ -3,7 +3,7 @@
 const S1=/*SHEETS*/;
 (()=>{
 const SH={};for(const k in S1)if(S1[k].w){const i=new Image();i.src=S1[k].src;SH[k]=i}
-const P2=2,NEWF={bcrab:1,bbat:1,owl:1,ringer:1};
+const P2=2,OLD=/*OLD*/0,NEWF=OLD?{bcrab:1,bbat:1}:{bcrab:1,bbat:1,owl:1,ringer:1};
 // نضع الرسمة بكسلاً على بكسل: لا تمديد ولا أنصاف مربعات. المدوّرة أو المكبّرة وحدها تمر بالتحويل
 function blit(im,m,f,{k=1,rot=0,wh=0}={}){if(!im||!im.width)return;const u=f%m.c*m.w,v=Math.floor(f/m.c)*m.h,M=X.getTransform(),z=Math.hypot(M.a,M.b)*P2*k;X.save();X.imageSmoothingEnabled=false;
  if(!rot&&Math.abs(M.b)<.02&&Math.abs(z-1)<.13&&Math.abs(Math.abs(M.d)*P2*k-1)<.13)X.setTransform(Math.sign(M.a),0,0,Math.sign(M.d),Math.round(M.e),Math.round(M.f));else{X.scale(P2*k,P2*k);if(rot)X.rotate(rot)}
@@ -27,7 +27,7 @@ function heroSheet(){const im=SH.hero;if(!im.width)return null;AB.ver??(AB.refre
   else if(r>240&&g>240&&b>240){a[i]=ey[0];a[i+1]=ey[1];a[i+2]=ey[2]}}
  x.putImageData(d,0,0);const o=document.createElement('canvas');o.width=c.width;o.height=c.height;o.getContext('2d').drawImage(c,0,0);for(const k in MASK)delete MASK[k];return HS=o}
 const MASK={};function mask(c){if(MASK[c])return MASK[c];const s=heroSheet();if(!s)return null;const o=document.createElement('canvas');o.width=s.width;o.height=s.height;const g=o.getContext('2d');g.drawImage(s,0,0);g.globalCompositeOperation='source-in';g.fillStyle=c;g.fillRect(0,0,o.width,o.height);return MASK[c]=o}
-heroCell=function(f,a,c){const s=a?mask(c||'#c9d2ff'):heroSheet();if(!s)return;const o=X.globalAlpha;if(a)X.globalAlpha=Math.min(1,a);blit(s,S1.hero,f);X.globalAlpha=o};
+if(!OLD)heroCell=function(f,a,c){const s=a?mask(c||'#c9d2ff'):heroSheet();if(!s)return;const o=X.globalAlpha;if(a)X.globalAlpha=Math.min(1,a);blit(s,S1.hero,f);X.globalAlpha=o};
 window.heroOn=(g,f,x,y,k)=>{const s=heroSheet(),m=S1.hero;if(!s)return;g.save();g.imageSmoothingEnabled=false;g.drawImage(s,f%m.c*m.w,Math.floor(f/m.c)*m.h,m.w,m.h,x-m.ax*k,y-m.ay*k,m.w*k,m.h*k);g.restore()};
 // الجثة: إطار الموت مستلقياً
 window.heroBody=()=>{const s=heroSheet(),m=S1.hero,f=24;if(!s)return null;const c=document.createElement('canvas');c.width=m.h;c.height=m.w;const x=c.getContext('2d',{willReadFrequently:true});x.translate(0,m.w);x.rotate(-Math.PI/2);x.drawImage(s,f%m.c*m.w,Math.floor(f/m.c)*m.h,m.w,m.h,0,0,m.w,m.h);const q=x.getImageData(0,0,m.h,m.w).data;let x0=m.h,y0=m.w,x1=0,y1=0;for(let i=3;i<q.length;i+=4)if(q[i]){const u=(i>>2)%m.h,v=Math.floor((i>>2)/m.h);x0=Math.min(x0,u);x1=Math.max(x1,u);y0=Math.min(y0,v);y1=Math.max(y1,v)}
@@ -52,7 +52,7 @@ function rollStep(L,dt){if(!L.roll)return;for(const q of L.roll){q.t+=dt;const o
   for(const e of L.foe)if(e.hp>0&&!q.hit.has(e)&&over(q.x-30,q.y-30,60,60,...foeBox(e))){q.hit.add(e);foeHurt(e,2,Math.sign(q.vx)||1)}}L.roll=L.roll.filter(q=>q.t<1.9&&q.y<L.low+300)}
 
 /* ---------- القطع المعدنية: كرة شوكية وسلسلة وجرس صغير ---------- */
-const pr=prop;prop=function(i,x,y,z,rot=0,a=1){const f={0:5,1:5,2:3,3:4,6:6}[i],b={0:110,1:110,2:30,3:30,6:46}[i];if(f==null||!SH.rparts.width)return pr.apply(this,arguments);if(i===1)glow(x,y,z*.9,'#ff8a2c',.6);X.save();X.translate(x,y);X.globalAlpha*=a;const k=z/b;blit(SH.rparts,S1.rparts,f,{rot:f===4||f===3?rot:f===5?Math.round(rot*4)/4:rot,k:Math.abs(k-1)<.13?1:k});X.restore()};
+const pr=prop;prop=function(i,x,y,z,rot=0,a=1){if(OLD)return pr.apply(this,arguments);const f={0:5,1:5,2:3,3:4,6:6}[i],b={0:110,1:110,2:30,3:30,6:46}[i];if(f==null||!SH.rparts.width)return pr.apply(this,arguments);if(i===1)glow(x,y,z*.9,'#ff8a2c',.6);X.save();X.translate(x,y);X.globalAlpha*=a;const k=z/b;blit(SH.rparts,S1.rparts,f,{rot:f===4||f===3?rot:f===5?Math.round(rot*4)/4:rot,k:Math.abs(k-1)<.13?1:k});X.restore()};
 
 /* ---------- الرنّان: جسم وقبضتان وساقان، يقودها صندوق جسمه نفسه فلا تختلف الضربة عما تراه ---------- */
 // القبضة الأمامية ثم الخلفية (من وسط الجسم، والوجه لليسار)، ثم الوجه، ثم الميل
@@ -68,9 +68,9 @@ function bellRig(b,wh,ghost){const ph=b.ph,P=POSE[b.img],s=b.h/P.px,hb=HB[b.img]
  const held=!ghost&&G.haz.some(h=>h.chain)?G.haz.filter(h=>h.chain).length:0,yx=136*K,yy=-88*K;
  const arm=i=>{if(held>(i?1:0))return;const fx=cx+q.f[i*2],fy=cy+q.f[i*2+1],ax=cx+(i?yx:-yx),ay=cy+yy,L=Math.hypot(fx-ax,fy-ay),N=Math.max(1,Math.round(L/13)),a=Math.atan2(fy-ay,fx-ax);for(let j=1;j<N;j++){const u=j/N;part(3+j%2,lerp(ax,fx,u),lerp(ay,fy,u)+Math.sin(u*Math.PI)*8,{rot:j%2?a:0})}part(i,fx,Math.min(fy,-44-(b.y>0?0:0)))};
  arm(1);X.save();X.translate(cx,cy);if(fall)X.rotate(-.28*fall);if(ph>0&&!ghost)glow(0,-40,150*K,'#ff7a1c',.22+.08*Math.sin(G.t*6));blit(SH[n],m,T[4]*3+(fall?1:T[5]),{wh});X.restore();arm(0)}
-const dfr=drawFrame;drawFrame=function(b,wh){if(b.d.id!=='bell'||!SH.ring1.width)return dfr(b,wh);bellRig(b,wh>0?wh*1.6:0,X.globalAlpha<.5&&G.mode==='play')};
+const dfr=drawFrame;drawFrame=function(b,wh){if(OLD||b.d.id!=='bell'||!SH.ring1.width)return dfr(b,wh);bellRig(b,wh>0?wh*1.6:0,X.globalAlpha<.5&&G.mode==='play')};
 // الكرة المربوطة هي قبضته نفسها، والسلسلة تخرج من طرف عارضته
-drawChain=function(h,b){const d=Math.sign(h.x-b.x)||1,K=[1,1.05,1.26][b.ph],ax=b.x+d*120*K,ay=F-b.y-b.h*.72,L=Math.hypot(h.x-ax,h.y-ay),n=Math.max(2,Math.round(L/15)),a=Math.atan2(h.y-ay,h.x-ax);for(let i=0;i<=n;i++){const k=i/n;X.save();X.translate(lerp(ax,h.x,k),lerp(ay,h.y,k)+Math.sin(k*Math.PI)*14);blit(SH.rparts,S1.rparts,3+i%2,{rot:i%2?a:0});X.restore()}};
+if(!OLD)drawChain=function(h,b){const d=Math.sign(h.x-b.x)||1,K=[1,1.05,1.26][b.ph],ax=b.x+d*120*K,ay=F-b.y-b.h*.72,L=Math.hypot(h.x-ax,h.y-ay),n=Math.max(2,Math.round(L/15)),a=Math.atan2(h.y-ay,h.x-ax);for(let i=0;i<=n;i++){const k=i/n;X.save();X.translate(lerp(ax,h.x,k),lerp(ay,h.y,k)+Math.sin(k*Math.PI)*14);blit(SH.rparts,S1.rparts,3+i%2,{rot:i%2?a:0});X.restore()}};
 window.bellFist=(h,on)=>{X.save();X.translate(h.x,h.y);X.scale(h.x<G.b.x?1:-1,1);X.globalAlpha=on?1:.8;if(on)glow(0,0,110,'#ff9a2c',.35);blit(SH.rparts,S1.rparts,0);X.restore()};
 // الزعيم النائم في آخر الطريق: الجسم نفسه مستقر على الأرض وعيناه مغلقتان
 window.sleeper=(x,y,w)=>{const b=sleeper.b??={d:BOSSES.find(q=>q.id==='bell'),img:'bell1',ph:0,h:330,y:0,t:0,f:-1,stun:0,hurtT:0,wv:0};b.t=G.t;b.pin=w>1.1?'roar':'sleep';BP.sleep??=[-128,54,124,54,2,1];X.save();X.translate(x+(w>0&&w<1.1?rnd(-5,5):0),y+4);bellRig(b,0,0);X.restore()};
