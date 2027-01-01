@@ -1739,6 +1739,85 @@ const gateway=L=>{const x=GATE+40,y=560;glow(x,y-110,260,'#ffe08a',.4+.12*Math.s
  text('المرحلة التالية',x,y-295,34,'#ffe8a8')};
 const s0=start;start=function(i,ph){const im=G.lv&&!G.lv.tut&&!ph?snap():null;s0.apply(this,arguments);if(im)slide(im)};
 })();
+/* ---------- نظام التحفيز: سلسلة ضربات، مهام، فوانيس، تقييم، إنجازات، وأجواء ---------- */
+(()=>{
+const gold=n=>store.set('gold',store.get('gold',0)+n);
+const ACH={first:['أول ضربة قاتلة','اقتل عدواً',1],hunter:['صيّاد','اقتل 50 عدواً',5],slayer:['مُبيد','اقتل 250 عدواً',15],
+ c10:['يد ثابتة','10 ضربات متتالية',3],c25:['رقصة السيف','25 ضربة متتالية',8],side:['كاسر الأبواب','اهزم زعيماً جانبياً',3],
+ boss:['أول ذكرى','اهزم زعيماً كبيراً',5],clean:['لم تُمسّ','اهزم زعيماً كبيراً بلا أذى',15],lan10:['حامل النور','أشعل 10 فوانيس',5],
+ lan40:['سيّد الفوانيس','أشعل الفوانيس الأربعين',20],s:['تقييم S','أنهِ مرحلة بتقييم S',10],all:['تذكّرت كل شيء','استعد الذكريات الثماني',30]};
+const got=()=>store.get('ach',{}),toasts=[];
+const unlock=k=>{const a=got();if(a[k])return;a[k]=1;store.set('ach',a);gold(ACH[k][2]);toasts.push({n:ACH[k][0],g:ACH[k][2],t:0});sfx.perfect()};
+const lanCount=()=>Object.values(store.get('lan',{})).reduce((s,a)=>s+a.length,0),memories=()=>new Set(store.get('won',[])).size;
+
+// ---------- إحصاء المرحلة ومهامها ----------
+let run={i:-1},combo=0,left=0,best=0,pops=[],card=null,bossHurt=0;
+const fresh=i=>({i,kills:0,hurt:0,lan:0,combo:0,deaths:0,done:{}});
+const MIS=[['kill','اقتل 15 عدواً',r=>r.kills,15,5],['lan','أشعل 3 فوانيس',r=>r.lan,3,5],['combo','سلسلة من 8 ضربات',r=>r.combo,8,3]];
+const live=()=>G.lv&&!G.lv.tut&&!G.lv.bridge;
+const missions=()=>{if(!live())return;for(const [k,name,v,need,g]of MIS)if(!run.done[k]&&v(run)>=need){run.done[k]=1;gold(g);toasts.push({n:'مهمة: '+name,g,t:0});sfx.perfect()}};
+const pop=(x,y,s,c,z=30)=>{pops.push({x,y,s,c,z,t:0});if(pops.length>10)pops.shift()};
+const hit=(x,y,dmg)=>{combo++;left=4;best=Math.max(best,combo);run.combo=Math.max(run.combo,combo);pop(x+rnd(-20,20),y,String(Math.max(1,Math.round(dmg*10))),combo>=10?'#ffd45e':'#fff',combo>=10?40:30);
+ if(combo%10===0){gold(1);pop(G.p.x,G.p.y-130,'سلسلة '+combo+'!  +1','#ffd45e',38);sfx.perfect()}if(combo>=10)spark(x,y,10,'#ffd45e',420);if(combo===10)unlock('c10');if(combo===25)unlock('c25')};
+
+const fh=foeHurt;foeHurt=function(e,n,d){const alive=e.hp>0;fh.apply(this,arguments);if(!alive||(G.lv&&G.lv.tut))return;hit(e.x,e.y-e.h*.75,n);
+ if(e.hp<=0){run.kills++;const t=store.get('kills',0)+1;store.set('kills',t);unlock('first');if(t>=50)unlock('hunter');if(t>=250)unlock('slayer');
+  if(e.t!=='mini'&&!FOES[e.t]){unlock('side');spark(e.x,e.y-e.h*.5,40,'#ffd45e',620);shake(10)}
+  G.fx.push({k:'halo',x:e.x,y:e.y-e.h*.5,t:0,l:.35,c:'#ffffff'})}missions()};
+const hb=hitBoss;hitBoss=function(n,x,y){const b=G.b,h=b.hp;hb.apply(this,arguments);if(b.hp<h){hit(x,y-20,n);missions()}};
+let who=null,hp=0;const st=step;step=function(dt){st.apply(this,arguments);const p=G.p;if(!p)return;
+ if(p!==who){who=p;hp=p.hp;combo=0}else if(p.hp<hp){run.hurt++;bossHurt++;if(combo>4)pop(p.x,p.y-120,'انقطعت السلسلة','#ff6a6a',30);combo=0}hp=p.hp;
+ if(G.mode!=='play')return;if(left>0&&(left-=dt)<=0)combo=0;for(const q of pops){q.t+=dt;q.y-=60*dt}pops=pops.filter(q=>q.t<.9);
+ for(const q of toasts.slice(0,1))q.t+=dt;if(toasts[0]?.t>2.6)toasts.shift();if(card)card.t+=dt;
+ // الفوانيس
+ const L=G.lv;if(!live()||!L.lan)return;for(const f of L.lan)if(!f.on&&Math.abs(p.x-f.x)<55&&Math.abs(p.y-50-f.y)<85){f.on=1;const a=store.get('lan',{});a[L.id]=[...new Set([...(a[L.id]||[]),f.k])];store.set('lan',a);
+  run.lan++;gold(2);pop(f.x,f.y-30,'فانوس  +2','#ffe8a8',34);spark(f.x,f.y,26,'#ffd45e',460);G.fx.push({k:'halo',x:f.x,y:f.y,t:0,l:.5,c:'#ffd45e'});sfx.perfect();const n=lanCount();if(n>=10)unlock('lan10');if(n>=40)unlock('lan40');missions()}};
+const di=die;die=function(){run.deaths++;combo=0;return di.apply(this,arguments)};
+const wn=win;win=function(){unlock('boss');if(!bossHurt)unlock('clean');wn.apply(this,arguments);if(memories()>=8)unlock('all')};
+const s0=start;start=function(i,ph){bossHurt=0;combo=0;return s0.apply(this,arguments)};
+const l0=lvStart;lvStart=function(i,at){l0.apply(this,arguments);const L=G.lv;combo=0;pops=[];if(run.i!==i)run=fresh(i);
+ const have=store.get('lan',{})[L.id]||[];L.lan=[.06,.24,.43,.63,.82].map((u,k)=>{const x=L.w*u,g=L.gr.find(g=>g.x+g.w>x+80&&g.w>220);return g&&{k,x:Math.max(x,g.x+110),y:g.y-125,on:have.includes(k)}}).filter(Boolean);
+ if(!at&&i===0&&!memories())toasts.push({n:'استعد ذكرياتك الثماني',g:0,t:0})};
+// تقييم المرحلة يظهر على الطريق إلى التالية
+const uf=UI.fell;UI.fell=function(){const r=run,m=memories();const grade=r.hurt<=3&&r.lan>=4?'S':r.hurt<=8&&r.lan>=3?'A':r.hurt<=18?'B':'C',g={S:15,A:10,B:5,C:2}[grade];
+ gold(g);if(grade==='S')unlock('s');card={grade,g,t:0,hurt:r.hurt,kills:r.kills,lan:r.lan,m};run={i:-1};uf.apply(this,arguments)};
+
+// ---------- الرسم ----------
+const dh=drawHero;drawHero=function(p){const L=G.lv;if(live()&&L.lan)for(const f of L.lan){if(f.x<L.cx-80||f.x>L.cx+W+80)continue;const y=f.y+Math.sin(G.t*2.4+f.k)*7;
+  if(!f.on)glow(f.x,y,80,'#ffd45e',.35+.12*Math.sin(G.t*5+f.k));X.fillStyle='#3a2c20';X.fillRect(f.x-3,y-44,6,20);X.fillRect(f.x-18,y-26,36,8);X.fillRect(f.x-18,y+18,36,8);
+  X.fillStyle=f.on?'#4a4458':'#ffd45e';X.fillRect(f.x-13,y-18,26,36);if(!f.on){X.fillStyle='#fff';X.fillRect(f.x-5,y-8+Math.sin(G.t*9+f.k)*3,10,14)}}
+ // أثر ذهبي خلف البطل حين تطول السلسلة
+ if(combo>=10){X.fillStyle=combo>=25?'#ff8a3c':'#ffd45e';for(let i=0;i<7;i++){const u=(G.t*1.6+i/7)%1;X.globalAlpha=(1-u)*.9;X.fillRect(p.x-p.f*(20+u*60)+Math.sin(i*7+G.t*6)*14,p.y-20-u*90-(i%3)*14,8,8)}X.globalAlpha=1}
+ return dh.apply(this,arguments)};
+// أجواء كل مرحلة: [اللون، العرض، الطول، سرعة أفقية، سرعة رأسية، العدد]
+const AIR={bell:['#ffd98a',5,5,8,-26,26],light:['#bfefff',3,22,-60,520,34],oven:['#ff9a3c',6,6,14,-90,30],clock:['#cfe0ff',4,4,22,10,26],scales:['#ffe08a',6,10,6,70,24],tailor:['#f4f0ff',2,26,-22,48,22],rabbit:['#ff5a72',9,6,-48,64,24],king:['#b9b4c8',6,6,30,55,30]};
+const rnd1=i=>{const k=Math.sin(i*127.1)*43758.5;return k-Math.floor(k)};
+const air=()=>{const a=AIR[BOSSES[G.bi].id];if(!a)return;const [c,w,h,vx,vy,n]=a,cx=G.lv?G.lv.cx:0,T=G.t;X.fillStyle=c;
+ for(let i=0;i<n;i++){const d=.45+rnd1(i+3)*.9,x=((rnd1(i)*1400+T*vx*d-cx*d*.5+Math.sin(T+i)*14)%1360+1360)%1360-40,y=((rnd1(i+50)*800+T*vy*d)%780+780)%780-30;X.globalAlpha=.16+.34*rnd1(i+9);X.fillRect(x,y,w*d,h*d)}X.globalAlpha=1};
+const bar=(x,y,w,h,c)=>{X.fillStyle=c;X.fillRect(x,y,w,h)};
+const hd=hud;hud=function(){const L=G.lv,p=G.p;X.save();X.setTransform(R.S,0,0,R.S,0,0);if(G.mode==='play'||G.mode==='pause')air();
+ if(p&&p.hp===1&&G.mode==='play'){const a=.2+.14*Math.sin(G.t*6);for(let i=0;i<4;i++){const s=16+i*18;X.globalAlpha=a*(1-i/4);bar(0,0,s,H,'#ff2030');bar(W-s,0,s,H,'#ff2030');bar(0,0,W,s*.7,'#ff2030');bar(0,H-s*.7,W,s*.7,'#ff2030')}X.globalAlpha=1}X.restore();
+ hd.apply(this,arguments);X.save();X.setTransform(R.S,0,0,R.S,0,0);
+ const ox=L?L.cx:0,oy=L?L.cy:0;for(const q of pops){X.globalAlpha=Math.min(1,(.9-q.t)*3);text(q.s,q.x-ox,q.y-oy,q.z*(1+Math.max(0,.15-q.t)*3),q.c)}X.globalAlpha=1;
+ if(live()){// شريط الطريق: أين أنت، وأين الحفظ والزعماء
+  const x=440,w=400,y=78,u=v=>x+w*clamp(v/L.w,0,1);bar(x-4,y-4,w+8,16,'rgba(8,6,16,.85)');bar(x,y,u(p.x)-x,8,G.b.d.c);
+  for(const m of L.mark)bar(u(m.x)-3,y-3,6,14,'#dfe6ff');for(const a of L.arenas||[])if(a.boss.hp>0)bar(u(a.x0+480)-7,y-6,14,20,'#ff4a5a');bar(x+w-4,y-9,16,26,'#ffd45e');bar(u(p.x)-4,y-6,8,20,'#fff');
+  text('المرحلة '+(run.i+1),x-20,y+14,28,'#dfe6ff','right');
+  let my=104;for(const [k,name,v,need]of MIS){if(run.done[k])continue;text(name+'  ·  باقي '+(need-v(run)),1262,my,26,'#e8e4ff','right');my+=34}}
+ if(combo>=3){const s=1+Math.max(0,left-3.8)*1.6,c=combo>=25?'#ff8a3c':combo>=10?'#ffd45e':'#fff';text('×'+combo,1200,290,64*s,c);text('سلسلة',1200,328,26,c);bar(1150,342,100*left/4,7,c)}
+ if(card&&L&&L.bridge&&card.t<14){const a=Math.min(1,card.t*2);X.globalAlpha=a*.86;bar(420,190,440,250,'#0d0a1a');X.globalAlpha=a;bar(420,190,440,6,'#ffd45e');
+  text('تقييم المرحلة',700,236,32,'#dfe6ff');text(card.grade,500,330,120,{S:'#ffd45e',A:'#7dffb0',B:'#7ac8ff',C:'#c9c4d8'}[card.grade]);
+  text('أعداء: '+card.kills,720,282,30);text('ضربات أصابتك: '+card.hurt,720,318,30);text('فوانيس: '+card.lan+' من 5',720,354,30);text('+'+card.g+' ذهب',720,390,30,'#ffd45e');text('استعدت '+card.m+' من 8 ذكريات',640,426,28,'#b88cff');X.globalAlpha=1}
+ const t=toasts[0];if(t){const a=Math.min(1,t.t*5,(2.6-t.t)*3);X.globalAlpha=Math.max(0,a)*.9;bar(390,622,500,60,'#17102b');bar(390,622,8,60,'#ffd45e');X.globalAlpha=Math.max(0,a);text(t.n+(t.g?'  +'+t.g:''),644,664,32,'#ffe8a8');X.globalAlpha=1}
+ X.restore()};
+
+// ---------- القوائم: ملخص في البداية، والإنجازات عند التوقف ----------
+const decorate=()=>{if(scr.hidden||scr.querySelector('.gm'))return;const title=scr.className==='title',pause=/توقف مؤقت/.test(scr.textContent);if(!title&&!pause)return;
+ const a=got(),n=Object.keys(ACH).filter(k=>a[k]).length,d=document.createElement('div');d.className='gm';d.dir='rtl';d.style.cssText='margin:8px auto;max-width:640px;font-family:system-ui,sans-serif;font-size:15px;line-height:1.5;color:#e8e4ff;text-align:center;text-shadow:0 2px 0 #000';
+ d.innerHTML=`<div style="color:#ffd45e">الذكريات ${memories()} من 8 · الفوانيس ${lanCount()} من 40 · الإنجازات ${n} من ${Object.keys(ACH).length}</div>`+(pause?`<div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 16px;max-height:32vh;overflow:auto;margin-top:6px">${Object.entries(ACH).map(([k,[t,how,g]])=>`<div style="opacity:${a[k]?1:.55}">${a[k]?'★':'☆'} <b>${t}</b>: ${how} (+${g})</div>`).join('')}</div>`:'');
+ scr.appendChild(d)};
+new MutationObserver(decorate).observe(scr,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']});decorate();
+})();
 /* ---------- كاشف التعليق: اللعبة لا تموت عند الخطأ، وتكتب السبب على الشاشة ---------- */
 (()=>{
 let box=null,last=0,hit=0,prev='';const seen=new Set();
