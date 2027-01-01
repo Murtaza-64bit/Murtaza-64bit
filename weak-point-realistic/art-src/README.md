@@ -2,12 +2,12 @@
 
 Draft art, not installed in the game yet. No old sprite is used.
 
-- `paint.py`: the painter (shapes, materials, light)
-- `boss.py`: the bell boss. `small.py`: the hero (idle, strike), the bell crab and the bell bat
-- `px.py`: turns them into pixel art with a limited palette and writes `show.png` over `scene.png`
-- `preview.png`: the last result (hero and boss)
+- `paint.py`: the painter. `FLAT=True` is the chosen style: four tones per material, no grain, no shine
+- `small.py`: hero, bell crab, bell bat. `side.py`: owl, bell ringer. `boss.py`: the bell boss
+- `show.py`: shrinks them to an 853x480 pixel grid with few colours and writes `preview.png` over `scene.png`
 
-Run `python3 px.py` here (needs numpy and opencv).
+Run `python3 show.py` (needs numpy and opencv).
 
-Style: dark pixel art like the game, clear pixels, few colours, no soft shine; the hero stays black.
-Still to draw: the owl and the bell ringer; the crab and bat need the pixel style; then all animation frames.
+Style rules: medium pixel size, simple big shapes, dark outline, tinted by the scene light.
+Edge light has a meaning: a thin cold edge on the hero always, a warm edge on an enemy only when it is about to strike.
+The hero stays black. Next: animation frames, then installing in the game.

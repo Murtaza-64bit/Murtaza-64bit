@@ -46,24 +46,26 @@ def claw(c,x,y,a,k=1,op=18):
         with c.push(-30,0,op):c.part([(4,8),(-16,18),(-44,16),(-66,-3,0),(-40,0),(-14,-4)],CHITIN,cut=[([(-52,4),(-26,8)],2,2)])
         c.part([(8,-14),(-12,-27),(-42,-26),(-74,-4,0),(-50,-8),(-34,0),(-16,8),(6,16),(18,4)],CHITIN,cut=[([(-6,-20),(-34,-20)],3,3)])
         for i in range(4):c.part([(-52+i*10,-9+i*1.6),(-48+i*10,1+i*1.6,0),(-44+i*10,-7+i*1.6)],BONE,sh=.2,edge=.8)
-def crab(pose='walk'):
-    c=Cv(420,320);g=296
-    with c.push(224,g):
-        for i,(x,kx,fx) in enumerate([(30,80,92),(8,62,64),(-16,40,30)]):c.part(limb([(x,-62),(x+kx*.62,-92+i*5),(x+fx,-4)],[19,15,6]),CHITIN,lum=-.1,cut=[([(x+kx*.5,-96),(x+kx*.72,-80)],2.4,-4)])
-        claw(c,-88,-58,10,.92,16)
+def crab(p=0,bob=0,arm=(-100,-46,-116,-82),cl=(-124,-106,38,24),lid=0):
+    c=Cv(460,380);g=356
+    st=lambda i,o:(math.sin(p+i*2.1+o)*15,max(0,math.cos(p+i*2.1+o))*13)
+    with c.push(264,g):
+        for i,(x,kx,fx) in enumerate([(30,80,92),(8,62,64),(-16,40,30)]):c.part(limb([(x,-62+bob),(x+kx*.62,-92+i*5+bob),(x+fx+st(i,3.1)[0],-4-st(i,3.1)[1])],[26,24,15]),CHITIN,lum=-.1,cut=[([(x+kx*.5,-96),(x+kx*.72,-80)],2.4,-4)])
+        c.push(0,bob);claw(c,-88,-58,10,.92,16)
         # الجرس: بيت مائل مكسور الحافة
-        with c.push(70,-208,32):
-            w,h=92,168;c.part(ell(0,h*.985,w,w*.3),BRONZE,sh=0);c.fill(ell(0,h*1.0,w*.86,w*.22),'#0d0408')
+        with c.push(52,-236+bob,17):
+            w,h=116,142;c.part(ell(0,h*.985,w,w*.3),BRONZE,sh=0);c.fill(ell(0,h*1.0,w*.86,w*.22),'#0d0408')
             bell(c,w,h,mouth=.22,extra=[([(-26,24),(-12,54),(-32,76),(-14,104),(-24,128)],2.6,-6),([(-14,104),(14,112),(20,136)],2,-5)])
             c.fill([(44,h*.56),(56,h*.52),(66,h*.66),(54,h*.74),(42,h*.68)],'#0d0408')
-            for px,py,r in((-30,10,9),(-38,18,6),(28,42,8),(34,52,5),(10,-4,6)):c.part(ell(px,py,r,r*.7),mat('#06201e #0f4038 #2b7a5c #6fbf7c #c4f0a0',bump=1.2),sh=.3,edge=.8)
+            pass
         # الجسم والرأس
         c.part([(-4,-112),(-52,-106),(-84,-82),(-82,-52),(-46,-34),(10,-32),(52,-44),(54,-82),(30,-104)],CHITIN,cut=[([(-70,-84),(-34,-96),(16,-94)],3,3),([(-60,-54),(-20,-48),(30,-54)],3,-4),([(-8,-94),(-4,-50)],3,-4)])
         for i in range(5):c.part(limb([(-74+i*8,-60),(-80+i*8,-46),(-74+i*8,-36+i%2*4)],[7,6,3]),CHITIN,sh=.3,edge=1,lum=.05)
-        for ex,ey,bx in((-92,-142,-64),(-58,-154,-44)):
-            c.part(limb([(bx,-92),((bx+ex)/2-4,-118),(ex,ey+6)],[11,9,10]),CHITIN);c.part(ell(ex,ey,15,16),BONE,sh=.4,lum=.1);c.fill(ell(ex-4,ey+1,9,11),'#ffb020');c.fill(ell(ex-5,ey+1,3.4,9),'#16050a');c.fill(ell(ex-7,ey-5,2.4,2.4),'#ffffff');c.part([(ex-17,ey-7,0),(ex-8,ey-17),(ex+9,ey-17),(ex+16,ey-4,0),(ex,ey-7)],CHITIN,sh=.6,edge=1)
-        for i,(x,kx,fx) in enumerate([(26,58,68),(0,36,30),(-26,14,-6)]):c.part(limb([(x,-48),(x+kx*.7,-74+i*6),(x+fx,0)],[21,17,6]),CHITIN,cut=[([(x+kx*.55,-80+i*6),(x+kx*.85,-64+i*6)],2.6,-4)])
-        c.part(limb([(-60,-62),(-100,-46),(-116,-82)],[24,20,18]),CHITIN);claw(c,-124,-106,38,1.3,24)
+        for ex,ey,bx in((-98,-150,-64),(-48,-160,-36)):
+            c.part(limb([(bx,-92),((bx+ex)/2-4,-118),(ex,ey+6)],[11,9,10]),CHITIN);c.part(ell(ex,ey,21,22),BONE,sh=.4,lum=.1);c.fill(ell(ex-3,ey+1,17,18),'#ffb020');c.fill(ell(ex-6,ey+2,6,15),'#16050a');c.part([(ex-24,ey-10,0),(ex-10,ey-25),(ex+12,ey-24),(ex+23,ey-4,0),(ex,ey-11)],CHITIN,sh=.6,edge=1)
+        c.pop()
+        for i,(x,kx,fx) in enumerate([(26,58,68),(0,36,30),(-26,14,-6)]):c.part(limb([(x,-48+bob),(x+kx*.7,-74+i*6+bob),(x+fx+st(i,0)[0],-st(i,0)[1])],[30,28,17]),CHITIN,cut=[([(x+kx*.55,-80+i*6),(x+kx*.85,-64+i*6)],2.6,-4)])
+        c.push(0,bob);c.part(limb([(-60,-62),arm[:2],arm[2:]],[24,20,18]),CHITIN);claw(c,cl[0],cl[1],cl[2],1.3,cl[3]);c.pop()
     return c.out(1)
 # ---------- وطواط الجرس
 def fur(c,x,y,rx,ry,m,n=90,L=13,seed=1):
@@ -71,30 +73,31 @@ def fur(c,x,y,rx,ry,m,n=90,L=13,seed=1):
     for i in range(n):
         v=i/n;yy=-1+2*v;hw=math.sqrt(max(0,1-yy*yy));u=r.uniform(-1,1)*hw;a=math.radians(90-u*42+r.uniform(-12,12));X,Y=x+u*rx,y+yy*ry;l=L*r.uniform(.7,1.2)
         c.part([(X-3,Y-2),(X+3,Y-2),(X+math.cos(a)*l*.6+2,Y+math.sin(a)*l*.6),(X+math.cos(a)*l,Y+math.sin(a)*l,0),(X+math.cos(a)*l*.6-2,Y+math.sin(a)*l*.6)],m,sh=.18,edge=.7,lum=.12*(1-v)-.2*abs(u)+r.uniform(-.06,.08))
-def bat():
-    c=Cv(520,330);cx,cy=260,150
+def bat(wa=0,wy=1,bob=0,swing=0,jaw=0):
+    c=Cv(460,440);cx,cy=230,210+bob
     for s in(-1,1):
         with c.push(cx,cy,0,1):
-            c.push(0,0,0,s,1)
+            c.push(0,0,wa*s,s*.66,wy)
             sh,el,wr=(26,-12),(92,-62),(132,-104);T=[(238,-64),(222,16),(170,64),(104,76)]
             P=[(22,-16),(60,-44),(132,-104,0),(190,-96),(238,-64,0),(218,-26),(222,16,0),(192,26),(170,64,0),(136,52),(104,76,0),(68,50),(30,44)]
             c.part(P,LEATH,R=40,bulge=.32,cut=[([wr,((wr[0]+t[0])/2+8,(wr[1]+t[1])/2-6),t],4.5,4) for t in T]+[([(wr[0]+(t[0]-wr[0])*k+6,wr[1]+(t[1]-wr[1])*k+18),(wr[0]+(t[0]-wr[0])*k-22,wr[1]+(t[1]-wr[1])*k+34)],1.6,-2) for t in T[1:] for k in(.45,.7)])
             c.part(limb([sh,el,wr],[20,15,10]),SKIN);c.part([(wr[0]-5,wr[1]),(wr[0]-2,wr[1]-26,0),(wr[0]+7,wr[1]-2)],BONE,edge=1)
             for t in T:c.part(limb([wr,((wr[0]+t[0])/2+8,(wr[1]+t[1])/2-6),t],[9,7,4]),SKIN,sh=.35,edge=1)
+            c.pop();c.push(0,0,0,s,1)
             # الأذن
             c.part([(8,-36),(14,-84),(44,-118,0),(56,-78),(40,-30)],SKIN);c.part([(18,-40),(22,-78),(41,-102,0),(46,-74),(34,-38)],LEATH,sh=.3,edge=0,lum=-.05,cut=[([(24,-52),(40,-60)],2,-3),([(26,-66),(42,-74)],2,-3)])
             c.part(limb([(14,62),(20,82)],[10,7]),SKIN)
             for i in(-1,0,1):c.part([(18+i*6,80),(18+i*9,98,0),(23+i*6,80)],BONE,sh=.2,edge=1)
             c.pop()
     FU=mat('#07040f #1a1030 #35204f #5b3a74 #9168a0 #d0a9c8',grain=.1,bump=.3,rim='#ffb45a',ra=.3)
-    c.part(ell(cx,cy+28,37,48),FU);fur(c,cx,cy+26,35,44,FU,110,13,3)
-    c.part(ell(cx,cy-18,41,35),FU);fur(c,cx,cy-26,37,26,FU,80,11,5)
+    c.part(ell(cx,cy+28,37,48),FU);fur(c,cx,cy+26,35,44,FU,26,19,3)
+    c.part(ell(cx,cy-18,41,35),FU);fur(c,cx,cy-26,37,26,FU,16,15,5)
     for s in(-1,1):
         E=[(cx+s*6,cy-20),(cx+s*16,cy-32),(cx+s*33,cy-35,0),(cx+s*30,cy-17),(cx+s*15,cy-12)];c.fill(E,'#ffb020',.9,blur=4,add=True);c.fill(E,'#14050a');c.fill([(cx+(x-cx)*.93+s*.8,cy-22+(y-cy+22)*.8,*q) for x,y,*q in E],'#ffc23a');c.fill(ell(cx+s*18,cy-22,2.6,8),'#14050a')
     c.part([(cx-9,cy-4),(cx,cy-20,0),(cx+9,cy-4),(cx,cy+1)],SKIN,sh=.4,edge=1);
-    c.fill([(cx-21,cy+2),(cx,cy+6),(cx+21,cy+2),(cx+13,cy+17),(cx-13,cy+17)],'#16040a')
+    c.fill([(cx-21,cy+2),(cx,cy+6),(cx+21,cy+2),(cx+13,cy+17+jaw),(cx-13,cy+17+jaw)],'#16040a')
     for x,l in((-13,13),(-5,7),(5,7),(13,13)):c.part([(cx+x-3.4,cy+3),(cx+x+3.4,cy+3),(cx+x,cy+4+l,0)],BONE,sh=0,edge=.6)
     c.part([(cx-30,cy+17),(cx,cy+29),(cx+30,cy+17),(cx+31,cy+26),(cx,cy+40),(cx-31,cy+26)],LEATH,sh=.5,edge=1)
-    with c.push(cx,cy+40):
+    with c.push(cx,cy+40,swing,1.35):
         c.fill(ell(0,44,24,8),'#0b0308');c.part(ell(0,50,8,9),IRON);bell(c,26,42,mouth=.2)
     return c.out(1)

@@ -1,6 +1,7 @@
 # رسّام: كل جزء خط مغلق يُنفخ إلى حجم، ثم يُضاء ويُلوَّن حسب مادته. لا يقرأ أي صورة
 import numpy as np,cv2,math
 S=3
+FLAT=True  # النمط البسيط: أربع درجات لكل مادة بلا خشونة ولا لمعان
 rg=np.random.default_rng(7)
 _n=rg.random((256,256)).astype(np.float32)
 def noise(shape,sc,ox=0,oy=0,sx=1,sy=1):
@@ -50,7 +51,7 @@ class Cv:
         shp=(y1-y0,x1-x0);k=np.zeros(shp,np.uint8);cv2.fillPoly(k,[np.round((pts-[x0,y0])*16).astype(np.int32)],255,cv2.LINE_AA,4);a=k.astype(np.float32)/255
         d=cv2.distanceTransform((k>127).astype(np.uint8),cv2.DIST_L2,5);R=(R*S*abs(s.M[-1][0,0]**2+s.M[-1][1,0]**2)**.5) if R else max(2.,d.max()*.95);r=np.clip(d/R,0,1)
         Z=R*np.sqrt(np.clip(1-(1-r)**2,0,1))*bulge;Z=cv2.GaussianBlur(Z,(0,0),max(S*.5,R*.08));ox,oy=x0/S,y0/S
-        g=fbm(shp,m['gs'],ox,oy);Z=Z+(g-.5)*m['bump']*S*2
+        g=np.full(shp,.5,np.float32) if FLAT else fbm(shp,m['gs'],ox,oy);Z=Z+(g-.5)*m['bump']*S*2
         for c in cut:
             q,w,dep=c[:3];cl=len(c)>3 and c[3];L=s.tr(spl(q,cl));t=np.zeros(shp,np.float32);sc=abs(s.M[-1][0,0]**2+s.M[-1][1,0]**2)**.5
             cv2.polylines(t,[np.round((L-[x0,y0])*16).astype(np.int32)],bool(cl),1.,max(1,round(w*S*sc)),cv2.LINE_AA,4);t=cv2.GaussianBlur(t,(0,0),max(.6,w*S*sc*.3));Z=Z+t*dep*S*sc
@@ -58,9 +59,10 @@ class Cv:
         dot=lambda v:n@(np.array(v,np.float32)/np.linalg.norm(v));dif=np.clip(dot((-.5,-.72,.62)),0,1);rim=np.clip(dot((.92,.1,.12)),0,1)**2.2;sp=np.clip(dot((-.3,-.5,.95)),0,1)**m['sp']
         yy=(np.arange(shp[0])/shp[0])[:,None];lu=.08+.8*dif**1.15-.14*yy+lum+(g-.5)*m['grain']*2+.07*np.clip(dot((0,1,.2)),0,1)
         b=m['bands'];lu=np.round((lu-.1)*5)/5;lu=np.clip(lu,0,1)
+        if FLAT:lu=np.select([dif+lum>.86,dif+lum>.6,dif+lum>.3],[.76,.56,.38],.2)+.5*lum;lu=np.clip(lu,0,1);rim=rim*0;sp=sp*0
         def ramp(T,v):i=v*(len(T)-1);j=np.minimum(i.astype(int),len(T)-2);f=(i-j)[...,None];return T[j]*(1-f)+T[j+1]*f
         c=ramp(m['ramp'],lu)
-        if m['pat'] is not None:
+        if m['pat'] is not None and not FLAT:
             pn=fbm(shp,26,ox+9,oy+40)+.22*yy-.25*dif+.1*g;q=np.clip((pn-(1.02-m['pa']))*9,0,1)[...,None]*.85;c=c*(1-q)+ramp(m['pat'],lu)*q
         c=c+m['rim']*((rim>.45)*m['ra']*.55)[...,None]+((sp>.75)*m['spec']*.25)[...,None]*np.array([1,.93,.8])
         e=np.clip(1-(d/S-.2)/edge,0,1)[...,None] if edge else 0;c=c*(1-e*.92)+m['ink']*e*.92
