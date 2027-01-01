@@ -1622,7 +1622,7 @@ function larva(x,y,s,t){X.save();X.translate(x,y);X.scale(s,s);const seg=[[-16,0
 function eat(){const p=G.p;if(!p||!G.lv&&!G.b)return;if(!grubs())return say('لا يرقات في الحقيبة',1.2);if(p.hp>=p.max)return say('قلوبك كاملة',1.2);
  setG(grubs()-1);p.hp++;sfx.perfect();spark(p.x,p.y-50,18,'#9cff66',300);G.fx.push({k:'halo',x:p.x,y:p.y-50,t:0,l:.4,c:'#9cff66'});say('أكلت يرقة. عاد قلب',1.2)}
 // يرقات الطرق الأخرى: على مسافات متباعدة
-const g0=lvStart;lvStart=function(i,at){g0(i,at);const L=G.lv;if(!L.grubs){L.grubs=[];for(let x=1700;x<L.w-1500;x+=12000){const g=L.gr.find(g=>x>g.x+60&&x<g.x+g.w-60);if(g)L.grubs.push({x,y:g.y-40})}}};
+const g0=lvStart;lvStart=function(i,at){g0(i,at);const L=G.lv;if(!L.grubs){L.grubs=[];for(let x=1700;x<L.w-1500;x+=12000){const g=L.gr.find(g=>g.x+g.w-60>x&&g.w>160);if(g)L.grubs.push({x:Math.max(x,g.x+60),y:g.y-40})}}};
 const gs=lvStep;lvStep=function(dt){gs(dt);const L=G.lv,p=G.p;if(!L||L.tut||!L.grubs||G.mode!=='play')return;
  for(const q of L.grubs)if(!q.got&&grubs()<GMAX&&Math.hypot(q.x-p.x,q.y-(p.y-45))<62){q.got=1;setG(grubs()+1);sfx.ui();spark(q.x,q.y,14,'#9cff66',240);
   if(!store.get('own',{}).gtip){const o=store.get('own',{});o.gtip=1;store.set('own',o);say('يرقة! كُلها بزر F لتعيد قلباً',2.6)}}};
