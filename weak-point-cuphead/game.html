@@ -1958,4 +1958,96 @@ UI.title=function(){_title();const n=document.createElement('p');n.className='ho
  scr.querySelector('.t')?.appendChild(n)};
 })();
 </script>
+<script>/*road.js*/
+// شكل الطرق: أرض ومنصات وأبواب وأشياء خاصة بكل مرحلة
+(()=>{
+const TAU2=Math.PI*2,rand=s=>()=>(s=s*16807%2147483647)/2147483647;
+const TH={bell:{body:'#6d5560',top:'#b79a78',edge:'#d8bf94',kind:'stone'},tailor:{body:'#7d3346',top:'#b47a48',edge:'#d9a95a',kind:'quilt'},
+ oven:{body:'#8f4532',top:'#d9a066',edge:'#f0c78c',kind:'brick'},scales:{body:'#a8a58c',top:'#e4dcba',edge:'#d9b052',kind:'marble'},
+ rabbit:{body:'#80543a',top:'#8aa650',edge:'#b9c868',kind:'dirt'},clock:{body:'#6a5440',top:'#c09a52',edge:'#e8cc88',kind:'metal'},
+ king:{body:'#4a3666',top:'#7a5a92',edge:'#d9ad48',kind:'royal'},light:{body:'#5a4434',top:'#93714c',edge:'#c8a868',kind:'wood'}};
+const line=(a,b,c,d,w=3,col=INK)=>{X.beginPath();X.moveTo(a,b);X.lineTo(c,d);X.strokeStyle=col;X.lineWidth=w;X.lineCap='round';X.stroke()};
+
+/* ---------- نسيج جسم الأرض: مربع يتكرر ---------- */
+const TILE={};
+function tile(id){if(TILE[id])return TILE[id];const S=256,c=mk(S,S),x=c.getContext('2d'),t=TH[id],R=rand(id.length*991+id.charCodeAt(0));
+ x.fillStyle=t.body;x.fillRect(0,0,S,S);x.lineJoin='round';
+ const blk=(a,b,w,h,r,fill,lw=3)=>{for(const dx of[0,-S,S]){x.beginPath();x.roundRect(a+dx,b,w,h,r);x.fillStyle=fill;x.fill();x.strokeStyle='rgba(38,18,14,.75)';x.lineWidth=lw;x.stroke();x.beginPath();x.moveTo(a+dx+8,b+6);x.lineTo(a+dx+w*.55,b+5);x.strokeStyle='rgba(255,236,200,.28)';x.lineWidth=3;x.stroke()}},
+  shade=()=>R()<.5?`rgba(255,230,190,${.04+R()*.12})`:`rgba(40,16,20,${.05+R()*.16})`,
+  dot=(a,b,r,f)=>{x.beginPath();x.arc(a,b,r,0,TAU2);x.fillStyle=f;x.fill()};
+ if(t.kind==='stone'||t.kind==='marble'||t.kind==='royal'){for(let r=0;r<4;r++)for(let a=(r%2)*42;a<S+(r%2)*42;a+=85.33){blk(a+3,r*64+3,79,58,t.kind==='stone'?20:8,t.body);blk(a+3,r*64+3,79,58,t.kind==='stone'?20:8,shade(),0.1);
+    if(t.kind==='marble'){x.beginPath();x.moveTo(a+10,r*64+10+R()*20);x.bezierCurveTo(a+30,r*64+R()*60,a+50,r*64+R()*60,a+76,r*64+20+R()*36);x.strokeStyle='rgba(90,84,66,.4)';x.lineWidth=2;x.stroke()}
+    if(t.kind==='royal'&&R()<.3){x.save();x.translate(a+42,r*64+32);x.rotate(.785);x.fillStyle='rgba(217,173,72,.45)';x.fillRect(-9,-9,18,18);x.restore()}}}
+ else if(t.kind==='brick'){for(let r=0;r<6;r++)for(let a=(r%2)*32;a<S+(r%2)*32;a+=64){blk(a+2,r*42.67+2,60,38,7,t.body);blk(a+2,r*42.67+2,60,38,7,shade(),0.1)}}
+ else if(t.kind==='wood'){for(let a=0;a<S;a+=51.2){blk(a+2,-8,47,S+16,6,t.body);blk(a+2,-8,47,S+16,6,shade(),0.1);for(const b of[30,200])dot(a+25,b,4,'#2a1712');line2(x,a+14,R()*200,a+16,R()*200+50)}}
+ else if(t.kind==='quilt'){const cols=['#8a3a4c','#6e2c40','#9a5060','#7a4458'];for(let r=0;r<3;r++)for(let k=0;k<3;k++){const a=k*85.33,b=r*85.33;x.fillStyle=cols[(r*2+k)%4];x.fillRect(a,b,86,86);x.setLineDash([9,7]);x.strokeStyle='rgba(248,226,188,.6)';x.lineWidth=3;x.strokeRect(a+8,b+8,69,69);x.setLineDash([]);x.strokeStyle='rgba(38,18,14,.6)';x.lineWidth=3;x.strokeRect(a,b,86,86);if((r+k)%2){dot(a+43,b+43,13,'#e8c9a0');for(const u of[-4,4])for(const v of[-4,4])dot(a+43+u,b+43+v,2,'#5a2a2a')}}}
+ else if(t.kind==='metal'){for(let r=0;r<2;r++)for(let a=(r%2)*64;a<S+(r%2)*64;a+=128){blk(a+3,r*128+3,122,122,10,t.body);blk(a+3,r*128+3,122,122,10,shade(),0.1);for(const u of[16,108])for(const v of[16,108])for(const dx of[0,-S])dot(a+u+dx,r*128+v,6,'#c09a52')}}
+ else{for(let i=0;i<70;i++){const a=R()*S,b=R()*S;dot(a,b,6+R()*16,shade())}for(let i=0;i<16;i++)blk(R()*(S-40),R()*(S-30),18+R()*22,13+R()*14,9,['#a8805a','#6a4632','#94704e'][i%3]);for(let i=0;i<7;i++){const a=R()*(S-60),b=R()*(S-60);x.beginPath();x.moveTo(a,b);x.bezierCurveTo(a+30,b+8,a+14,b+36,a+50,b+54);x.strokeStyle='#5a3624';x.lineWidth=4;x.stroke()}}
+ return TILE[id]=c}
+function line2(x,a,b,c,d){x.beginPath();x.moveTo(a,b);x.quadraticCurveTo(a+9,(b+d)/2,c,d);x.strokeStyle='rgba(38,18,14,.35)';x.lineWidth=2.5;x.stroke()}
+const PAT={};
+const pattern=id=>PAT[id]||(PAT[id]=X.createPattern(tile(id),'repeat'));
+
+/* ---------- حافة السطح العليا ---------- */
+function cap(id,g){const t=TH[id],x0=g.x,w=g.w,y=g.y,L=G.lv.cx-80,R1=G.lv.cx+W+80,from=(step)=>x0+Math.max(0,Math.floor((L-x0)/step))*step,to=Math.min(x0+w,R1);
+ if(t.kind==='dirt'){X.beginPath();X.moveTo(x0-6,y-3);X.lineTo(x0+w+6,y-3);X.lineTo(x0+w+6,y+14);for(let a=x0+w;a>x0;a-=34)X.quadraticCurveTo(a-17,y+36,Math.max(x0,a-34),y+14);X.lineTo(x0-6,y+14);X.closePath();ink(X,t.top,5);line(x0+6,y+3,x0+w-6,y+3,4,t.edge);
+  for(let a=from(46);a<to;a+=46){line(a+14,y-2,a+9,y-13,3,'#5f7e3a');line(a+18,y-2,a+21,y-16,3,'#5f7e3a');if((a-x0)%184===0){for(let i=0;i<5;i++)ov(X,a+30+Math.cos(i*TAU2/5)*6,y-14+Math.sin(i*TAU2/5)*6,4,4,'#f2ecdc',1.5);ov(X,a+30,y-14,3.5,3.5,'#f0c850',1.5)}}return}
+ rbox(X,x0-7,y-4,w+14,24,8,t.top,5);line(x0+4,y+2,x0+w-4,y+2,4,'rgba(255,240,205,.55)');
+ if(t.kind==='quilt'){for(let a=from(26);a<to;a+=26){X.beginPath();X.moveTo(a+2,y+20);X.quadraticCurveTo(a+13,y+44,a+24,y+20);X.closePath();ink(X,'#a83348',3);ov(X,a+13,y+36,3.5,3.5,t.edge,1.5)}line(x0,y+19,x0+w,y+19,5,t.edge)}
+ else if(t.kind==='metal'){for(let a=from(30);a<to;a+=30)rbox(X,a+6,y+19,16,11,3,t.top,3);for(let a=from(60);a<to;a+=60)ov(X,a+30,y+8,4,4,t.edge,2)}
+ else if(t.kind==='royal'){line(x0,y+17,x0+w,y+17,5,t.edge);for(let a=from(120);a<to;a+=120){poly(X,[a+36,y+20,a+78,y+20,a+78,y+66,a+57,y+52,a+36,y+66],'#93303a',3.5);ov(X,a+57,y+34,6,7,t.edge,2)}}
+ else if(t.kind==='marble'){line(x0,y+19,x0+w,y+19,5,t.edge);for(let a=from(28);a<to;a+=28)rbox(X,a+6,y+22,15,10,2,t.top,3)}
+ else if(t.kind==='stone'){for(let a=from(74);a<to;a+=74){line(a+30,y+4,a+28,y+18,3);X.beginPath();X.moveTo(a+40,y+19);X.quadraticCurveTo(a+52,y+38,a+64,y+19);ink(X,'#6f8452',3)}}
+ else if(t.kind==='brick'){for(let a=from(52);a<to;a+=52)line(a+26,y-1,a+26,y+18,3)}
+ else{for(let a=from(70);a<to;a+=70){line(a+35,y-2,a+35,y+19,3);ov(X,a+46,y+8,3,3,'#2a1712',0)}}}
+
+/* ---------- الماء في مرحلة السفن ---------- */
+function water(g){const D=G.lv.cy+H-g.y+200,t=G.t,x0=g.x,w=g.w,k=X.createLinearGradient(0,g.y,0,g.y+260);k.addColorStop(0,'#5fa2a8');k.addColorStop(.25,'#2e6a80');k.addColorStop(1,'#122e44');X.fillStyle=k;X.fillRect(x0,g.y,w,D);
+ const L=G.lv.cx-80,R1=G.lv.cx+W+80;
+ for(let r=0;r<3;r++){const y=g.y+24+r*38,off=Math.sin(t*1.2+r*2)*14;for(let a=Math.max(x0+10,L-(L%110))+(r%2)*55;a<Math.min(x0+w-60,R1);a+=110){X.beginPath();X.arc(a+off,y,17,Math.PI*1.1,Math.PI*1.9);X.arc(a+off+24,y-3,10,Math.PI*.95,Math.PI*1.7);X.strokeStyle=`rgba(232,248,232,${.6-r*.16})`;X.lineWidth=4;X.stroke()}}
+ X.beginPath();X.moveTo(x0,g.y+14);for(let a=x0;a<=x0+w;a+=20)X.lineTo(a,g.y+Math.sin(a*.045+t*2.6)*4-2);X.lineTo(x0+w,g.y+14);X.closePath();ink(X,'#dff2e4',4)}
+
+drawGround=function(im,g){const id=G.lv.id;if(id==='light')return water(g);const t=TH[id],D=G.lv.cy+H-g.y+40;
+ X.save();X.beginPath();X.roundRect(g.x,g.y,g.w,D,16);X.fillStyle=pattern(id);X.fill();X.clip();
+ const k=X.createLinearGradient(0,g.y,0,g.y+320);k.addColorStop(0,'rgba(255,220,170,.12)');k.addColorStop(1,'rgba(20,8,14,.66)');X.fillStyle=k;X.fillRect(g.x,g.y,g.w,D);
+ for(const [a,dir]of[[g.x,1],[g.x+g.w,-1]]){const s=X.createLinearGradient(a,0,a+dir*60,0);s.addColorStop(0,'rgba(24,10,10,.6)');s.addColorStop(1,'rgba(24,10,10,0)');X.fillStyle=s;X.fillRect(dir>0?a:a-60,g.y,60,D)}
+ X.restore();X.beginPath();X.roundRect(g.x,g.y,g.w,D,16);ink(X,0,6);cap(id,g)};
+
+/* ---------- المنصات ---------- */
+drawPlat=function(im,q){const id=G.lv?G.lv.id:G.b.d.id,x=q.x-q.w/2,y=q.y+(q.on?3:0),w=q.w,cx=q.x;
+ if(id==='oven'){const l=IM.x_loaf,z=w*1.12,h=z*l.height/l.width;X.drawImage(l,cx-z/2,y-h*.12,z,h);return}
+ const ropes=(col='#c8a868')=>{for(const a of[x+14,x+w-14]){line(a,y-420,a,y,7);line(a,y-420,a,y,3,col)}};
+ if(id==='bell'){ropes();rbox(X,x,y-2,w,26,8,'#9a6a42',5);line(x+14,y+7,x+w-30,y+6,3,'#6a4028');for(const a of[x+14,x+w-14])ov(X,a,y+12,7,7,'#d9ad48',3)}
+ else if(id==='tailor'){rbox(X,x+w*.16,y+10,w*.68,34,6,'#4f8a86',5);for(let k=1;k<5;k++)line(x+w*.18,y+12+k*6.4,x+w*.82,y+16+k*6.4,2,'#2c5654');rbox(X,x,y-3,w,17,8,'#d0a06a',5);rbox(X,x+w*.08,y+42,w*.84,12,6,'#d0a06a',4)}
+ else if(id==='scales'){for(const a of[x+8,x+w-8]){line(cx,y-300,a,y,6);line(cx,y-300,a,y,2.5,'#e0bc58')}X.beginPath();X.moveTo(x,y);X.lineTo(x+w,y);X.quadraticCurveTo(cx,y+66,x,y);X.closePath();ink(X,'#c9a54a',5);rbox(X,x-4,y-5,w+8,11,5,'#e8cc78',4);shine(X,x+w*.25,y+14,16,5,-.2,.6)}
+ else if(id==='light'){for(let i=0;i<3;i++)ov(X,x+w*(.2+i*.3),y+26+Math.sin(G.t*2+i)*2,w*.16,19,'#9a6a42',5);for(let i=0;i<3;i++)line(x+w*(.2+i*.3),y+9,x+w*(.2+i*.3),y+43,5,'#5a4a52');rbox(X,x,y-3,w,18,6,'#b88a58',5);for(let a=x+34;a<x+w-10;a+=34)line(a,y-2,a,y+14,3)}
+ else if(id==='rabbit'){rbox(X,cx-15,y+14,30,54,12,'#eaddc0',5);X.beginPath();X.moveTo(x-6,y+8);X.quadraticCurveTo(x+4,y-9,cx,y-8);X.quadraticCurveTo(x+w-4,y-9,x+w+6,y+8);X.quadraticCurveTo(cx,y+40,x-6,y+8);X.closePath();ink(X,'#d2743a',5);for(const [u,v,r]of[[.18,11,8],[.44,17,10],[.72,13,7],[.9,7,5]])ov(X,x+w*u,y+v,r,r*.6,'#f6efdc',2.5)}
+ else if(id==='clock'){const n=Math.round(w/26);for(let i=0;i<n;i++)rbox(X,x+i*w/n+5,y+14+Math.sin(G.t*3+i)*2,w/n-10,16,4,'#b8904a',4);rbox(X,x,y-3,w,21,10,'#c09a52',5);for(const k of[.12,.5,.88])ov(X,x+w*k,y+8,6,6,'#e8cc88',3)}
+ else{rbox(X,x,y-4,w,30,15,'#93303a',5);line(x+14,y+5,x+w-14,y+5,3,'rgba(255,210,200,.5)');line(x+8,y+19,x+w-8,y+19,4,'#d9ad48');for(const a of[x+2,x+w-2]){ov(X,a,y+24,7,7,'#d9ad48',3);for(let i=-1;i<2;i++)line(a+i*4,y+30,a+i*6,y+46,3,'#d9ad48')}}};
+
+/* ---------- الباب: قوس من مواد المرحلة، والزعيم خلف القضبان ---------- */
+drawDoor=function(L){const d=L.door,b=G.b,t=TH[L.id],open=L.boss.hp<=0,im=IM[b.d.id+1],h=250,w=h*im.width/im.height,x=d.x,y=d.y;X.save();
+ const arch=(r,top)=>{X.beginPath();X.moveTo(x-r,y);X.lineTo(x-r,y-top);X.arc(x,y-top,r,Math.PI,0);X.lineTo(x+r,y);X.closePath()};
+ glow(x,y-150,open?320:190,b.d.c,open?.55+.12*Math.sin(G.t*3):.18);
+ arch(132,176);ink(X,t.top,7);for(let i=0;i<=10;i++){const a=Math.PI+i/10*Math.PI;line(x+Math.cos(a)*104,y-176+Math.sin(a)*104,x+Math.cos(a)*131,y-176+Math.sin(a)*131,4)}for(const s of[-1,1])for(let v=36;v<176;v+=46)line(x+s*104,y-v,x+s*131,y-v,4);
+ arch(104,176);ink(X,open?'#ffe6a8':'#231420',6);X.save();arch(104,176);X.clip();X.globalAlpha=open?1:.55;X.drawImage(im,x-w*.38,y-h*.76-6,w*.76,h*.76);X.globalAlpha=1;
+ if(!open)for(let i=-3;i<4;i++){line(x+i*30,y,x+i*30,y-290,11);line(x+i*30,y,x+i*30,y-290,5,'#a8a0ac')}X.restore();
+ ov(X,x,y-306,24,26,t.edge,5);ov(X,x,y-306,11,12,b.d.c,3);rbox(X,x-148,y-10,296,16,6,t.edge,5);X.restore()};
+
+/* ---------- أشياء على جانب الطريق ---------- */
+drawThing=function(th){const id=G.lv.id,x=th.x,y=th.y,z=th.z;if(id==='light')return;X.save();X.translate(x,y);X.scale(z,z);
+ const sack=()=>{X.beginPath();X.moveTo(-34,0);X.quadraticCurveTo(-46,-34,-14,-58);X.lineTo(-20,-72);X.lineTo(20,-70);X.lineTo(13,-58);X.quadraticCurveTo(46,-34,34,0);X.closePath();ink(X,'#d8c093',4);line(-14,-56,14,-56,6,'#8a5a34')};
+ if(id==='bell'){line(0,2,0,-116,11);line(0,-2,0,-114,6,'#8a5a34');line(0,-112,42,-112,8);X.translate(42,-110);X.rotate(Math.sin(G.t*1.3+x)*.14);X.beginPath();X.moveTo(-9,4);X.quadraticCurveTo(-12,30,-24,40);X.lineTo(24,40);X.quadraticCurveTo(12,30,9,4);X.closePath();ink(X,'#d9a23e',4);ov(X,0,46,7,7,'#5c3a26',3)}
+ else if(id==='tailor'){if(th.k<.5){ov(X,0,-34,38,32,'#c4453a',4);for(const [a,b]of[[-20,-82],[4,-92],[24,-78]]){line(a*.5,-56,a,b,3,'#b9b4bc');ov(X,a,b,6,6,'#f0d66a',2.5)}rbox(X,-40,-12,80,14,6,'#6d8a4c',4)}else{rbox(X,-26,-66,52,60,5,'#d39a3c',4);for(let k=1;k<6;k++)line(-24,-66+k*10,24,-62+k*10,2,'#8a5a20');rbox(X,-36,-78,72,16,7,'#c79a68',4);rbox(X,-36,-10,72,12,6,'#c79a68',4)}}
+ else if(id==='oven'){if(th.k<.5)sack();else for(const [a,b]of[[-24,-14],[24,-14],[0,-40]]){ov(X,a,b,30,17,'#d89a4e',4);line(a-10,b-9,a-2,b+3,3,'#f4d090');line(a+6,b-10,a+14,b+2,3,'#f4d090')}}
+ else if(id==='scales'){for(const [a,n]of[[-30,4],[2,7],[32,3]])for(let i=0;i<n;i++)ov(X,a,-6-i*9,19,7,'#e0bc58',3)}
+ else if(id==='rabbit'){for(const [a,h2,r]of[[-22,34,26],[18,56,34],[46,22,18]]){rbox(X,a-7,-h2,14,h2+2,6,'#eaddc0',3);X.beginPath();X.moveTo(a-r,-h2+4);X.quadraticCurveTo(a,-h2-r*1.4,a+r,-h2+4);X.closePath();ink(X,'#d2743a',4);ov(X,a-r*.3,-h2-r*.3,r*.2,r*.15,'#f6efdc',1.5)}}
+ else if(id==='clock'){X.translate(0,-38);X.rotate(G.t*.5+th.a);X.beginPath();for(let i=0;i<24;i++){const a=i*TAU2/24,r=Math.floor(i/2)%2?34:44;X.lineTo(Math.cos(a)*r,Math.sin(a)*r)}X.closePath();ink(X,'#b8904a',4);ov(X,0,0,19,19,'#6a4630',3);ov(X,0,0,7,7,'#e8cc88',2)}
+ else{line(0,0,0,-96,9);line(0,0,0,-96,4,'#d9ad48');X.beginPath();X.moveTo(-34,-108);X.quadraticCurveTo(0,-70,34,-108);X.strokeStyle=INK;X.lineWidth=9;X.stroke();X.strokeStyle='#d9ad48';X.lineWidth=4;X.stroke();rbox(X,-24,-8,48,10,4,'#d9ad48',3);for(const a of[-34,0,34]){const v=a?-132:-124;rbox(X,a-5,v,10,24,3,'#f0e4c0',3);const f=Math.sin(G.t*9+a+x)*2;glow(a,v-10,34,'#ffc864',.7);X.beginPath();X.moveTo(a-6,v-3);X.quadraticCurveTo(a-7,v-14,a+f,v-22);X.quadraticCurveTo(a+7,v-14,a+6,v-3);X.closePath();ink(X,'#ffd45a',2.5)}}
+ X.restore()};
+
+/* ---------- نقطة الاستراحة والقلب ---------- */
+const _atmos=atmos;atmos=function(b){X.save();X.globalAlpha=.45;_atmos(b);X.restore()};
+})();
+</script>
 </body></html>
