@@ -99,4 +99,12 @@ J=json.load(open(f'{sh}/sheets.json'))
 for k in J:J[k]['src']=im(k)
 st=rd('stage1.js').replace('/*OLD*/0',str(int(OLD))).replace('/*SHEETS*/',json.dumps(J,separators=(',',':'))).replace('/*PROPS*/',open(f'{sh}/props.json').read()).replace('/*PROPSRC*/',json.dumps(im('props')))
 i=s.index("<script>/*story.js*/");i=s.index("<script>/*bell-map.js*/",i);j=s.index("</script>",i)+len("</script>\n");s=s[:j]+"<script>/*words.js*/\n"+rd('words.js')+"</script>\n"+st+s[j:]
+# الصعوبة الجديدة، وبلا ارتداد عند الإصابة
+sub("p.vy=-420;p.vx=(p.x<from?-1:1)*420;p.kb=.22;","")
+sub("const POW=7;","")
+sub("*(G.easy?.7:1));b.hp=b.max","*DIF.boss[G.dif]);b.hp=b.max")
+sub("const hp=SB[t].hp[G.easy?1:0]","const hp=Math.round(SB[t].hp[G.easy?1:0]*Math.max(1,DIF.boss[G.dif]))")
+sub("btn('easy',G.easy?'الصعوبة: سهل':'الصعوبة: عادي','sm')","btn('easy','الصعوبة: '+DIF.names[G.dif],'sm')")
+sub("easy(){G.easy=!G.easy;store.set('easy',G.easy);e.target.closest('button').textContent=G.easy?'الصعوبة: سهل':'الصعوبة: عادي'}","easy(){DIF.set((G.dif+1)%4);e.target.closest('button').textContent='الصعوبة: '+DIF.names[G.dif]}")
+sub("const opts=()=>",rd('diff.js')+"const opts=()=>")  # قبل أول قائمة
 open(out,'w',encoding='utf-8').write(s);print('OK',len(s)//1024,'KB')
