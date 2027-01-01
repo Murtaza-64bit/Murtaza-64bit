@@ -23,7 +23,7 @@ if not OLD:
   for k,n in(('bell1','bell1'),('bell2','bell2'),('bell3','bell3'),('hero','heroui')):
       s,c=re.subn(r'("%s": ")data:[^"]+'%k,lambda m:m[1]+im(n),s,count=1);assert c==1,k
 # الدقة والرسم
-sub('PIXEL=.3;','PIXEL=.5;');sub('cv.height=Math.round(H*s);X.imageSmoothingEnabled=false','cv.height=Math.round(H*s);X.imageSmoothingEnabled=true')
+sub('PIXEL=.3;','PIXEL=1;');sub('cv.height=Math.round(H*s);X.imageSmoothingEnabled=false','cv.height=Math.round(H*s);X.imageSmoothingEnabled=true')
 if not OLD:
     s=s.replace('R.ok=rigDraw(null,Math.min(26,heroFrame(p)),0)','R.ok=0').replace('R.ok=rigDraw(null,Math.min(26,heroFrame(G.p)),0)','R.ok=0');sub('rigDraw(b,Math.min(26,heroFrame(G.p)),wh)','rigDraw(b,null,wh)')
 # البطل
@@ -37,6 +37,15 @@ if not OLD:
     sub("drawHero=rim(drawHero,'#9fe8ff');\n","")
 else:sub("drawHero=rim(drawHero,'#9fe8ff');","{const d=drawHero;drawHero=function(p){rim(()=>d(p),window.KEYC?KEYC():'#9fe8ff')()}}")
 sub("function text(t,x,y,s,c='#fff',al='center'){X.font=`500 ${s}px ${FNT}`;","function text(t,x,y,s,c='#fff',al='center'){s=Math.round(s*(s>30?.74:.9));X.font=`600 ${s}px ${FNT}`;")
+# البطل القديم حاداً بدقة كاملة: رسمة جاهزة بحجمها النهائي، بلا تصغير ولا تنعيم
+if OLD:
+    for k,n in(('a_hero','hero_run'),('f_hero','hero_idle')):
+        s,c=re.subn(r'("%s": ?")data:[^"]+'%k,lambda m:m[1]+im(n),s,count=1);assert c==1,k
+    sub("a_hero:{w:432,h:379,ax:179,ay:327,","a_hero:{w:230,h:202,ax:95,ay:174,");sub("const HK=.4/.75,","const HK=1,");sub("z=HK*.665;X.drawImage(IM.f_hero","z=1;X.drawImage(IM.f_hero")
+    s,c=re.subn(r'("f_hero":)\[\[.*?\]\]',lambda m:m[1]+open(sh+'/hero_idle.json').read(),s,count=1);assert c==1
+    sub("im=IM.a_hero,sc=HK,A=R.mh.a","im=IM.a_hero,sc=8/15,A=R.mh.a");sub("rx=x-m.ax,up=m.ay-y;","rx=(x-m.ax)/sc,up=(m.ay-y)/sc;")
+    sub("return R.tx[k]=t}","if(k==='a_hero')for(const q of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,q,gl.NEAREST);return R.tx[k]=t}")
+    sub(" X.save();X.translate(p.x,p.y+3);X.scale(p.f,1);\n"," X.save();X.imageSmoothingEnabled=false;X.translate(Math.round(p.x),Math.round(p.y+3));X.scale(p.f,1);\n")
 # القدرات
 sub("if(p.buf>0&&p.dash<=0&&(p.coy>0||p.jumps<2))","if(p.buf>0&&p.dash<=0&&(p.coy>0||Math.max(1,p.jumps)<AB.j))");sub("function charge(){const p=G.p;if(","function charge(){const p=G.p;if(AB.giant&&");sub("say('السيف العملاق جاهز',1);","")
 sub("function power(){if(G.lv)","function power(){if(!AB.giant)return;if(G.lv)")
