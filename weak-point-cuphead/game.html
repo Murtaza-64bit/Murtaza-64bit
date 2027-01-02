@@ -2050,4 +2050,100 @@ drawThing=function(th){const id=G.lv.id,x=th.x,y=th.y,z=th.z;if(id==='light')ret
 const _atmos=atmos;atmos=function(b){X.save();X.globalAlpha=.45;_atmos(b);X.restore()};
 })();
 </script>
+<script>/*chars.js*/
+// تحسين شكل كل الشخصيات: عيون، أيدٍ، وقفات، ملابس خاصة بكل زعيم، وبطل أسود بتفاصيل أكثر
+(()=>{
+const curve=(c,p,w=4,col=INK)=>{c.beginPath();c.moveTo(p[0],p[1]);if(p.length===6)c.quadraticCurveTo(p[2],p[3],p[4],p[5]);else c.bezierCurveTo(p[2],p[3],p[4],p[5],p[6],p[7]);c.strokeStyle=col;c.lineWidth=w;c.lineCap='round';c.stroke()};
+
+/* ---------- العين: فطيرة أكبر مع لمعة وجفن ---------- */
+eye=function(c,x,y,rx,ry,o={}){if(o.dead){curve(c,[x-rx,y-rx,x,y,x+rx,y+rx],5);curve(c,[x+rx,y-rx,x,y,x-rx,y+rx],5);return}
+ rx*=1.08;ry*=1.1;ov(c,x,y,rx,ry,o.white||'#fffaea',4);
+ if(o.blink){ov(c,x,y,rx,ry,'#e9cf9e',4);curve(c,[x-rx,y+2,x,y+ry*.55,x+rx,y+2],4.5);for(const s of[-.6,0,.6])curve(c,[x+s*rx,y+ry*.3,x+s*rx*1.1,y+ry*.45,x+s*rx*1.3,y+ry*.62],2.5);return}
+ const px=x+rx*.2,py=y+ry*.14,a=rx*.66,b=ry*.72;c.fillStyle=INK;c.beginPath();c.ellipse(px,py,a,b,0,-.42,TAU-1.18);c.lineTo(px,py);c.closePath();c.fill();
+ ov(c,px-a*.38,py-b*.42,a*.22,b*.18,'#fffaea',0);curve(c,[x-rx*1.08,y-ry*.35,x,y-ry*1.5,x+rx*1.08,y-ry*.35],3)};
+
+/* ---------- قفاز منفوخ بكُمّ، وحذاء مدوّر ---------- */
+const glove0=glove;
+glove=function(c,x,y,r,rot=0,col='#fffaea'){if(col!=='#fbf3da'&&col!=='#fffaea')return glove0(c,x,y,r,rot,col);r*=1.16;c.save();c.translate(x,y);c.rotate(rot);
+ poly(c,[-r*1.15,-r*.72,-r*.5,-r*.5,-r*.5,r*.5,-r*1.15,r*.72],col,4);curve(c,[-r*.92,-r*.62,-r*.8,0,-r*.92,r*.62],2.5);
+ for(const [a,b,k]of[[.5,-.55,.4],[.74,.04,.43],[.46,.6,.38]])ov(c,r*a,r*b,r*k*1.25,r*k*.8,col,4,b*.35);
+ ov(c,0,0,r*.76,r*.78,col,4);ov(c,.04*r,.02*r,r*.66,r*.68,col,0);ov(c,r*.22,-r*.72,r*.26,r*.34,col,4,.5);
+ for(const v of[-.28,0,.28])curve(c,[-r*.4,r*v,-r*.15,r*v*1.1,r*.12,r*v*1.25],2.2);c.restore()};
+shoe=function(c,x,y,r,col='#7a3d24'){r*=1.14;c.beginPath();c.moveTo(x-r*.75,y+r*.06);c.bezierCurveTo(x-r*1.15,y-r*.85,x-r*.2,y-r*1.05,x+r*.25,y-r*.66);c.bezierCurveTo(x+r*.7,y-r*1.15,x+r*1.7,y-r*.75,x+r*1.35,y-r*.08);c.quadraticCurveTo(x+r*.3,y+r*.28,x-r*.75,y+r*.06);c.closePath();ink(c,col,4.5);
+ curve(c,[x-r*.7,y-r*.08,x+r*.3,y+r*.12,x+r*1.32,y-r*.18],2.5,'rgba(255,225,180,.6)');ov(c,x+r*.9,y-r*.6,r*.26,r*.15,'rgba(255,255,255,.65)',0,.35);curve(c,[x-r*.4,y-r*.82,x-r*.1,y-r*.62,x+r*.2,y-r*.66],2.5)};
+
+/* ---------- الأذرع والأرجل: مطاط واضح، ويد على الخصر ---------- */
+limbs=function(c,m,o){const {hip=46,legx=34,sh,shx=62,arm=26,col=INK,glv='#fffaea',shoes='#7a3d24',noLeg}=o,bob=Math.sin(m.t*6)*3,sw=Math.sin(m.t*3)*3;
+ if(!noLeg){hose(c,-legx*.6,-hip,-legx-8,-11,-22,-2,14,col);shoe(c,-legx-14,0,18,shoes);hose(c,legx*.6,-hip,legx+10,-11,24,-6+bob,14,col);shoe(c,legx+4,0,19,shoes)}
+ const back=[-shx-8,-sh+44+bob],front=[shx+arm+12+m.atk*26-m.wind*20+sw,-sh+24-bob-m.wind*96-m.atk*8];
+ hose(c,-shx,-sh,back[0],back[1],-42,-14,15,col);hose(c,shx*.9,-sh,front[0],front[1],14+m.wind*16,42-m.wind*46,15,col);return{back,front,glv}};
+
+/* ---------- وجه الزعيم: خدود وغمازات ---------- */
+const cface0=cface;
+cface=function(c,x,y,s,o){cface0(c,x,y,s,o);if(o.boss&&!o.mean&&!o.dead)for(const k of[-1,1]){const u=x+k*30*s,v=y+19*s;for(let i=-1;i<2;i++)curve(c,[u+i*4*s-2,v+3*s,u+i*4*s,v,u+i*4*s+2,v-3*s],1.8,'rgba(150,40,40,.6)')}};
+
+/* ---------- ملابس وتفاصيل خاصة: خلف الجسم ثم أمامه ---------- */
+const bow=(c,x,y,r,col)=>{for(const k of[-1,1])blob(c,[x,y-r*.25,x+k*r*1.5,y-r*.9,x+k*r*1.75,y,x+k*r*1.5,y+r*.9,x,y+r*.25],col,4);ov(c,x,y,r*.42,r*.46,col,4);for(const k of[-1,1])curve(c,[x+k*r*.5,y,x+k*r*.9,y-r*.1,x+k*r*1.3,y-r*.35],2.2)};
+const BACK={
+ tailor(c){blob(c,[-36,-132,-96,-108,-122,-48,-92,-30,-74,-56,-46,-60],'#3f7f78',5);curve(c,[-60,-108,-86,-84,-98,-50],2.5)},
+ rabbit(c,m){const f=Math.sin(m.t*4)*5;blob(c,[-34,-122,-70,-70+f,-86,-22,-58,-34,-46,-18,-30,-60],'#5a1c28',5)},
+ clock(c,m){for(const k of[-1,1]){curve(c,[k*30,-250,k*80,-286,k*92,-236],9);curve(c,[k*30,-250,k*80,-286,k*92,-236],4,GOLD)}},
+ king(c,m){const f=Math.sin(m.t*3)*6;blob(c,[-40,-150,-112,-96+f,-130,-14,-88,-26,-60,-4,60,-4,88,-26,130,-14,112,-96-f,40,-150],'#7d1f33',6);for(const k of[-1,1])curve(c,[k*70,-120,k*96,-80,k*100,-36],3,'rgba(30,0,10,.6)')}};
+const FRONT={
+ bell(c,m){c.save();c.translate(-34,-222);c.rotate(-.34+Math.sin(m.t*3)*.04);ov(c,0,2,34,8,'#3a2030',4.5);rbox(c,-22,-34,44,36,8,'#3a2030',4.5);rbox(c,-22,-10,44,9,2,RED,3);c.restore();bow(c,8,-72,17,'#2f6a68')},
+ tailor(c,m){c.save();c.translate(-40,-214);c.rotate(-.5);ov(c,0,0,24,9,'#3a2030',4.5);rbox(c,-13,-24,26,24,6,'#3a2030',4.5);rbox(c,-13,-9,26,6,2,GOLD,2.5);c.restore();for(const x of[-19,39]){ov(c,x,-147,9,5.5,'rgba(255,130,120,.75)',0)}},
+ oven(c,m){blob(c,[-66,-132,-50,-122,0,-116,52,-122,70,-132,58,-112,14,-100,0,-82,-14,-100,-54,-112],'#f1ece0',4.5);ov(c,0,-112,11,9,RED,4);},
+ scales(c,m){if(m.ph>1)return;c.save();c.translate(0,-238);poly(c,[-50,-6,0,-24,50,-6,0,10],'#2a2038',5);rbox(c,-22,-4,44,16,5,'#2a2038',4);curve(c,[0,-8,34,-2,40,26],3,GOLD);ov(c,40,30,5,8,GOLD,3);c.restore()},
+ light(c,m){bow(c,2,-36,15,'#2f6a68');for(const [x,y,s]of[[-58,-30,1],[56,-30,-1]]){c.save();c.translate(x,y);c.scale(s,1);blob(c,[0,0,-16,-10,-26,-34,-14,-30,-16,-48,-2,-28],'#3f8f86',4);c.restore()}},
+ rabbit(c,m){c.save();c.translate(-34,-214);c.rotate(-.38);ov(c,0,2,30,8,'#2a2038',4.5);rbox(c,-19,-40,38,42,7,'#2a2038',4.5);rbox(c,-19,-12,38,9,2,'#2f6a68',3);ov(c,8,-8,4,4,GOLD,2);c.restore();ov(c,-14,-160,9,6,'rgba(240,154,154,.8)',0)},
+ clock(c,m){if(m.ph>1)return;bow(c,0,-122,19,ph2(m));for(let i=0;i<3;i++)ov(c,-48,-90+i*18,3.5,3.5,GOLD,2)},
+ king(c,m){for(const k of[-1,1]){ov(c,k*46,-142,10,10,GOLD,4);ov(c,k*46,-142,4,4,RED,2)}curve(c,[-46,-142,0,-104,46,-142],8);curve(c,[-46,-142,0,-104,46,-142],3.5,GOLD);ov(c,0,-123,11,12,'#7a4ac0',4);ov(c,-3,-127,3,4,'#fff',0)}};
+const ph2=m=>m.ph?PURP:RED;
+// شكل كل زعيم: عرض وطول خاص به
+const SHAPE={bell:[1.06,1],tailor:[.98,1.02],oven:[1.06,.97],scales:[1,1.02],light:[.94,1.07],rabbit:[.96,1.03],clock:[.98,1.04],king:[1.07,1.02]};
+for(const id in SHAPE){const draw=BOSSDRAW[id],[sx,sy]=SHAPE[id];BOSSDRAW[id]=(c,m)=>{c.save();c.scale(sx,sy);if(BACK[id])BACK[id](c,m);const a=draw(c,m);if(FRONT[id]&&!m.stun)FRONT[id](c,m);c.restore();for(const k in a)a[k]=[a[k][0]*sx,a[k][1]*sy];return a}}
+
+/* ---------- المخلوقات الصغيرة ---------- */
+const add=(n,back,front)=>{const d=FOEDRAW[n];FOEDRAW[n]=(c,f)=>{back&&back(c,f);d(c,f);front&&front(c,f)}};
+add('imp',c=>{curve(c,[-30,-40,-86,-30,-80,-90,-62,-100],10);curve(c,[-30,-40,-86,-30,-80,-90,-62,-100],4,PURP);poly(c,[-72,-96,-58,-118,-50,-92],PURP,4)},c=>{bow(c,8,-36,11,RED);for(const k of[-1,1])ov(c,8+k*30,-62,7,4.5,'rgba(255,130,150,.7)',0)});
+add('blob',null,(c,f)=>{c.save();c.translate(6,-132);c.rotate(Math.sin(f*1.5)*.1);curve(c,[0,2,-4,-18,4,-30],6);blob(c,[4,-28,30,-46,42,-30,20,-20],'#8ab85a',4);c.restore();for(const [x,y,r]of[[-46,-26,8],[-30,-52,5],[50,-22,6]]){ov(c,x,y,r,r,'#6fae88',3);ov(c,x-r*.3,y-r*.3,r*.25,r*.25,'#fff',0)}for(const k of[-1,1])ov(c,14+k*44,-54,10,6,'rgba(255,130,120,.65)',0)});
+add('knight',c=>{blob(c,[-30,-124,-78,-90,-86,-20,-52,-36,-34,-14,-20,-80],'#93303a',5)},c=>{for(const x of[-28,28])ov(c,x,-122,14,11,'#b9bdcf',4);curve(c,[-34,-62,0,-54,34,-62],10);curve(c,[-34,-62,0,-54,34,-62],5,'#8a5a34');ov(c,2,-58,7,7,GOLD,3);for(const x of[-26,38])ov(c,x,-146,6,4,'rgba(255,140,130,.8)',0)});
+add('moth',null,c=>{bow(c,6,-24,11,'#2f6a68')});
+add('beetle',null,c=>{bow(c,44,-26,9,GOLD);ov(c,82,-42,7,4,'rgba(255,120,130,.8)',0)});
+add('npc',null,c=>{for(let i=0;i<4;i++)curve(c,[-16+i*11,-108,-14+i*11,-96,-18+i*11,-88],2.2,'#b9b0a0');for(const k of[-1,1])ov(c,10+k*22,-132,7,5,'rgba(232,97,90,.7)',0)});
+
+/* ---------- البطل: أسود كما هو، بحافة ضوء وتفاصيل أدق ---------- */
+heroPose=function(c,o={}){const {a=0,b=0,lift=0,arm=.55,sw=.5,lean=0,sq=0,eyes='on',run=0,tail=0,air=0}=o,BL='#17131d',RIM='#8f86b8';
+ c.save();c.translate(0,-lift);c.rotate(lean);c.scale(1+sq,1-sq);const hy=-34,f=Math.sin(tail*TAU)*7;
+ // وشاح بطرفين
+ blob(c,[-8,-46,-36,-60+f,-60,-48-f,-80,-62+f,-70,-42,-74,-34-f,-44,-40+f,-8,-34],BL,4.5);curve(c,[-16,-42,-40,-52+f,-66,-48],2,RIM);
+ blob(c,[-10,-40,-30,-34-f,-52,-18+f,-36,-22,-30,-14,-14,-30],BL,4);
+ for(const [s,k]of[[-1,a],[1,b]]){const fx=s*9+k*22,fy=air?-6-Math.max(0,k*s)*10:-Math.max(0,Math.cos(run*TAU+(s>0?Math.PI:0)))*(run?12:0);hose(c,s*5,hy+14,fx,fy-7,-s*4-k*6,-2,8);shoe(c,fx-3,fy,10,'#241c30')}
+ hose(c,-10,-40,-24-a*8,-25,-9,6,7.5);ov(c,-24-a*8,-24,7,6.5,'#3b3347',3.5);
+ // الجسم
+ blob(c,[-18,-46,0,-53,18,-46,20,-17,0,-12,-20,-17],BL,4.5);curve(c,[14,-46,19,-32,16,-18],2.5,RIM);
+ for(const x of[-9,-2,5,12])curve(c,[x*.8,-24,x,-19,x*1.3,-15],1.6,'#554b68');
+ curve(c,[-16,-45,-2,-36,12,-27],5,INK);curve(c,[-16,-45,-2,-36,12,-27],2.5,'#5d5274');
+ rbox(c,-19,-29,38,8,4,'#3d3550',3);rbox(c,-3,-30,10,10,2.5,'#b6b0c8',2.5);ov(c,2,-25,1.8,1.8,INK,0);
+ // الرأس والقلنسوة
+ blob(c,[-34,-66,-31,-98,-1,-116,32,-100,37,-70,22,-46,-19,-45],BL,5);
+ blob(c,[-18,-108,-38,-122,-56,-108+f*.4,-44,-112,-30,-96,-14,-98],BL,4);
+ curve(c,[-2,-111,26,-102,32,-80],2.6,RIM);curve(c,[-27,-64,-30,-86,-16,-104],1.8,'#4a4060');for(let i=0;i<4;i++)curve(c,[-31+i*2,-68-i*9,-27+i*2,-69-i*9,-23+i*2,-70-i*9],1.6,'#6a5e86');
+ shine(c,-17,-96,5,11,.5,.35);
+ const dead=eyes==='x',shut=eyes==='-';
+ for(const [x,k]of[[3,1],[23,.86]]){if(dead){curve(c,[x-6,-82,x,-76,x+6,-70],3.5,CREAM);curve(c,[x+6,-82,x,-76,x-6,-70],3.5,CREAM)}else eye(c,x,-77,8.6*k,13*k,{blink:shut})}
+ if(dead){c.beginPath();c.arc(14,-54,5,Math.PI,TAU);c.strokeStyle=CREAM;c.lineWidth=2.5;c.stroke()}else{curve(c,[3,-60,13,-49,25,-62],2.8,CREAM);curve(c,[1,-62,3,-60,5,-58],2,CREAM);curve(c,[23,-60,25,-62,27,-64],2,CREAM);for(const x of[-6,31])ov(c,x,-62,4.5,2.8,'rgba(232,97,110,.6)',0)}
+ // ياقة الوشاح
+ blob(c,[-24,-49,-6,-56,18,-54,22,-45,2,-40,-22,-41],'#2b2338',4);curve(c,[-19,-46,0,-42,17,-48],2,RIM);ov(c,-6,-45,3.5,3.5,'#b6b0c8',2);
+ // الذراع والسلاح
+ const hx=12+Math.cos(arm)*23,hhy=-38+Math.sin(arm)*23;c.save();c.translate(hx,hhy);c.rotate(sw);c.scale(.74,.74);weaponArt(c,wpI);c.restore();hose(c,9,-40,hx,hhy,0,8,7.5);ov(c,hx,hhy,8,7.5,'#3b3347',3.5);curve(c,[hx-5,hhy-2,hx,hhy-5,hx+5,hhy-2],1.6,RIM);c.restore()};
+
+/* ---------- إعادة رسم الصور المحفوظة بالشكل الجديد ---------- */
+const redo=()=>{if(!IM.a_hero||!IM.bell1)return setTimeout(redo,200);
+ for(const b of BOSSES){for(let ph=0;ph<3;ph++){const k=b.id+(ph+1),o=IM[k];IM[k]=bossPortrait(b.id,ph,o.width,o.height);__D[k]=IM[k].toDataURL()}}
+ bakeFoes();bakeHero();__D.hero=heroPortrait().toDataURL();skin();anchB='';if(G.mode==='title')UI.title()};
+// إن كانت الصور رُسمت قبل هذه الإضافة نعيد رسمها، وإلا فستُرسم لاحقاً بالدوال الجديدة
+if(IM.bell1&&IM.bell1.getContext)redo();
+})();
+</script>
 </body></html>
