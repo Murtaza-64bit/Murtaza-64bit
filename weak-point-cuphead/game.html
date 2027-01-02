@@ -2304,4 +2304,83 @@ for(const id in NEW){const draw=NEW[id];BOSSDRAW[id]=(c,m)=>{const f=m.ph===1&&F
 anchB='';if(IM.bell1&&IM.bell1.getContext){for(const b of BOSSES)for(let ph=0;ph<3;ph++){const k=b.id+(ph+1),o=IM[k];IM[k]=bossPortrait(b.id,ph,o.width,o.height);__D[k]=IM[k].toDataURL()}bakeFoes();skin();if(G.mode==='title')UI.title()}
 })();
 </script>
+<script>/*minions.js*/
+// أشكال جديدة لأتباع الزعماء: خمسة أجسام مطاطية، وكل طريق يلبس أتباعه رمز زعيمه
+(()=>{
+const cv=(c,p,w=4,col=INK)=>{c.beginPath();c.moveTo(p[0],p[1]);if(p.length===6)c.quadraticCurveTo(p[2],p[3],p[4],p[5]);else c.bezierCurveTo(p[2],p[3],p[4],p[5],p[6],p[7]);c.strokeStyle=col;c.lineWidth=w;c.lineCap='round';c.stroke()};
+const shape=(c,f,fill,lw=6)=>{c.beginPath();f(c);c.closePath();ink(c,fill,lw)};
+let STAGE='bell';
+function face(c,x,y,R,f){const open=f>1,rx=R*.36,ry=R*.58;
+ for(const k of[-1,1]){const u=x+k*R*.38;eye(c,u,y,rx,ry);cv(c,open?[u+k*rx*1.2,y-ry*1.5,u,y-ry*1.15,u-k*rx,y-ry*.95]:[u-rx*.8,y-ry*1.3,u,y-ry*1.65,u+rx*.8,y-ry*1.3],R*.13);ov(c,x+k*R*.98,y+R*.6,R*.2,R*.13,'rgba(228,80,70,.65)',0)}
+ const my=y+R*.86,w=R*1.3;
+ if(open){shape(c,c=>{c.moveTo(x-w/2,my-w*.08);c.quadraticCurveTo(x,my+w*.04,x+w/2,my-w*.1);c.bezierCurveTo(x+w*.4,my+w*.62,x-w*.38,my+w*.64,x-w/2,my-w*.08)},'#4a1210',4.5);ov(c,x+w*.06,my+w*.3,w*.2,w*.13,'#dd6152',0);rbox(c,x-w*.2,my-w*.04,w*.18,w*.17,3,'#fdf2d6',2.5);rbox(c,x+w*.02,my-w*.04,w*.18,w*.17,3,'#fdf2d6',2.5)}
+ else{cv(c,[x-w/2,my-w*.05,x-w*.2,my+w*.3,x+w*.24,my+w*.3,x+w/2,my-w*.08],R*.13);for(const k of[-1,1])cv(c,[x+k*w*.46,my-w*.15,x+k*w*.54,my-w*.06,x+k*w*.49,my+w*.03],R*.09)}}
+// رمز الزعيم فوق الرأس، ارتفاعه 34 تقريباً
+const HAT={
+ bell(c){ov(c,0,-33,6,6,0,5);shape(c,c=>{c.moveTo(-22,0);c.bezierCurveTo(-10,-6,-18,-30,0,-30);c.bezierCurveTo(18,-30,10,-6,22,0)},'#e2a93e',5);ov(c,0,3,6,5,'#7b4e28',3.5)},
+ tailor(c){for(const [a,col]of[[-.6,GOLD],[0,BLUE],[.6,TEAL]]){c.save();c.rotate(a);cv(c,[0,2,0,-12,0,-26],6);cv(c,[0,2,0,-12,0,-26],2.5,'#cfc8d6');ov(c,0,-30,7,7,col,3.5);c.restore()}},
+ oven(c){rbox(c,-17,-12,34,14,5,'#fdf2d6',4);puff(c,0,-22,15,'#fdf2d6',4)},
+ scales(c){poly(c,[-30,-14,0,-26,30,-14,0,-3],'#2a2038',4.5);rbox(c,-13,-11,26,12,4,'#2a2038',4);cv(c,[0,-15,22,-12,26,2],2.5,GOLD);ov(c,26,5,4,6,GOLD,2.5)},
+ light(c){rbox(c,-14,-16,28,18,3,'#ffe58a',4);cv(c,[0,-16,0,-8,0,2],3);poly(c,[-21,-15,0,-34,21,-15],RED,4.5)},
+ rabbit(c){for(const [x,a]of[[-10,-.3],[10,.28]]){c.save();c.translate(x,0);c.rotate(a);ov(c,0,-18,8,20,'#f0e7d8',4.5);ov(c,0,-18,3.5,13,PINK,0);c.restore()}},
+ clock(c){for(const s of[-1,1]){c.save();c.translate(s*15,-6);c.rotate(s*.6);shape(c,c=>c.arc(0,0,13,Math.PI,0),GOLD,4.5);ov(c,0,-15,3.5,3.5,GOLD,2.5);c.restore()}ov(c,0,-22,6,6,RED,3.5)},
+ king(c){poly(c,[-24,2,-30,-28,-12,-14,0,-34,12,-14,30,-28,24,2],GOLD,5);ov(c,0,-7,4.5,4.5,RED,2)}};
+const hat=(c,x,y,a=-.18,s=1)=>{c.save();c.translate(x,y);c.rotate(a);c.scale(s,s);HAT[STAGE](c);c.restore()};
+const COAT={bell:'#d9982f',tailor:'#c9483e',oven:'#b35a38',scales:'#46598c',light:'#3c8a86',rabbit:'#b0403a',clock:'#a85540',king:'#6d4596'};
+const legs=(c,x,hip,r,f,col='#7a3d24',w=10)=>{const b=f===1?10:0;hose(c,-x*.6,-hip,-x-b*.4,-9,-14,-2,w);shoe(c,-x-6-b*.4,0,r,col);hose(c,x*.6,-hip,x+b,-9-b*.5,14,-4,w);shoe(c,x-2+b,-b*.5,r,col)};
+const hand=(c,x0,y0,x1,y1,bx,by,r,rot=0,w=9)=>{hose(c,x0,y0,x1,y1,bx,by,w);glove(c,x1,y1,r,rot)};
+Object.assign(FOEDRAW,{
+ // العفريت: قطرة حبر مشاغبة بذيل
+ imp(c,f){const b=f===1?-5:0;cv(c,[-26,-40,-68,-26,-70,-70,-52,-82],11);cv(c,[-26,-40,-68,-26,-70,-70,-52,-82],5,COAT[STAGE]);poly(c,[-64,-78,-46,-98,-40,-72],COAT[STAGE],4);
+  legs(c,20,34,13,f);hand(c,-30,-52,-54,-34-(f===2?40:0),-16,8,12,2.4);
+  shape(c,c=>{c.moveTo(-40,-56+b);c.bezierCurveTo(-46,-98+b,-14,-100+b,-6,-118+b);c.bezierCurveTo(8,-104+b,48,-100+b,46,-60+b);c.bezierCurveTo(46,-24,-40,-22,-40,-56+b)},'#8457a8');shine(c,-24,-84+b,6,13,.6);
+  face(c,8,-74+b,30,f);hand(c,34,-46,f===3?84:62,-54-(f===2?44:0),12,14,13);hat(c,-2,-108+b,-.22,.9)},
+ // الهلام: كعكة جيلي تترجرج
+ blob(c,f){const q=f===1?.1:f===2?-.12:f===3?.18:0;c.save();c.scale(1+q*.6,1-q);
+  ov(c,0,-7,72,12,'#fdf2d6',5);shape(c,c=>{c.moveTo(-62,-12);c.bezierCurveTo(-58,-70,-50,-112,0,-112);c.bezierCurveTo(52,-112,60,-70,64,-12);c.quadraticCurveTo(48,0,32,-12);c.quadraticCurveTo(16,0,0,-12);c.quadraticCurveTo(-16,0,-32,-12);c.quadraticCurveTo(-48,0,-62,-12)},'#5fa878');
+  for(const x of[-34,0,34])cv(c,[x*.7,-104,x*1.1,-70,x*1.2,-18],3,'rgba(20,70,40,.4)');shine(c,-38,-80,8,22,.5);face(c,10,-62,34,f);hat(c,-4,-110,-.14,1.05);c.restore()},
+ // الفارس: جندي لعبة بمفتاح على ظهره
+ knight(c,f){const b=f===1?-5:0,col=COAT[STAGE];c.save();c.translate(-52,-100+b);c.rotate(f*.9);for(const s of[-1,1])ov(c,0,s*15,10,14,GOLD,4.5);rbox(c,-5,-5,30,10,4,GOLD,4);c.restore();
+  legs(c,26,56,17,f,'#241a2c',13);
+  shape(c,c=>{c.moveTo(-44,-52);c.bezierCurveTo(-56,-110,-34,-130,0,-130);c.bezierCurveTo(36,-130,58,-110,46,-52);c.quadraticCurveTo(0,-38,-44,-52)},col);
+  cv(c,[-36,-118,0,-90,34,-54],11,'#fdf2d6');for(const y of[-108,-90,-72])ov(c,22,y,5,5,GOLD,3);rbox(c,-46,-68,94,14,5,'#3a2a20',4);rbox(c,-8,-72,20,22,4,GOLD,3.5);
+  ov(c,4,-156,44,40,'#f3d2ae');face(c,12,-164,30,f);for(const k of[-1,1])blob(c,[12,-146,12+k*18,-152,12+k*36,-142,12+k*18,-136],'#3a2418',3.5);
+  rbox(c,-34,-212+b,72,30,12,'#241a2c',5);rbox(c,-34,-190+b,72,9,3,col,3.5);hat(c,2,-209+b,0,.72);
+  c.save();c.translate(f===3?92:70,f===2?-150:-92);c.rotate(f===2?-2:f===3?.35:-1.05);poly(c,[14,-10,80,-8,98,0,80,8,14,10],'#dcd7e2',5);rbox(c,4,-20,11,40,4,GOLD,4);rbox(c,-14,-6,20,12,4,BROWN,4);c.restore();
+  hand(c,36,-108,f===3?92:70,f===2?-150:-92,14,18,14,0,11);hand(c,-36,-108,-60,-74,-18,-2,13,2.4,11);ov(c,-64,-74,24,28,col,5);starP(c,-64,-74,14,5,.46,-1.57);ink(c,GOLD,3.5)},
+ // الفراشة: كرة فرو بجناحين كبيرين
+ moth(c,f){const w=Math.sin(f*1.7)*.42;for(const s of[-1,1]){c.save();c.translate(s*26,-66);c.rotate(-s*w);c.scale(s,1);shape(c,c=>{c.moveTo(0,-6);c.bezierCurveTo(24,-62,96,-60,86,-18);c.bezierCurveTo(106,18,60,40,40,18);c.bezierCurveTo(40,48,6,36,0,8)},'#f2e3bd',5.5);ov(c,56,-24,16,14,COAT[STAGE],4);ov(c,44,16,9,8,COAT[STAGE],3.5);cv(c,[4,0,40,-14,74,-34],2.5);c.restore()}
+  for(const s of[-1,1])hose(c,s*12,-30,s*18,-8,s*6,0,6),shoe(c,s*18-4,-4,8,'#3a2418');
+  blob(c,[-40,-58,-34,-92,-8,-96,0,-102,10,-96,36,-92,42,-58,32,-30,0,-22,-32,-30],'#6d5568',6);face(c,8,-66,29,f);for(const s of[-1,1]){cv(c,[s*12,-96,s*18,-112,s*34,-114],4);ov(c,s*34,-114,6,6,GOLD,3)}hat(c,0,-94,0,.7)},
+ // الخنفساء: قبّة لامعة بوجه أمامي
+ beetle(c,f){const w=f===1?9:0;for(const [i,k]of[[-46,1],[-8,-1],[36,1]]){hose(c,i,-28,i+k*w,-6,k*4,0,9);shoe(c,i-6+k*w,0,11,'#2c1c14')}
+  shape(c,c=>{c.moveTo(-74,-24);c.bezierCurveTo(-84,-84,-34,-108,10,-100);c.bezierCurveTo(56,-100,86,-66,82,-28);c.quadraticCurveTo(6,-8,-74,-24)},COAT[STAGE]);
+  cv(c,[-18,-100,-34,-66,-30,-20],4);for(const [x,y,r]of[[-52,-56,11],[-48,-86,6],[-10,-40,7]])ov(c,x,y,r,r,'#fdf2d6',3.5);shine(c,-36,-82,7,16,.8);
+  ov(c,38,-52,40,38,'#f3d2ae',5.5);face(c,44,-60,29,f);hat(c,14,-96,-.28,.76)}});
+// الدبّور: وحش طائر جديد بأجنحة ترفرف وإبرة
+FOEDRAW.wasp=(c,f)=>{const flap=[-.5,.35,-.9,.55][f],bob=f%2?-4:0;
+ const wing=(x,y,a,col)=>{c.save();c.translate(x,y);c.rotate(a);shape(c,c=>{c.moveTo(0,0);c.bezierCurveTo(-34,-22,-46,-66,-16,-70);c.bezierCurveTo(16,-72,20,-30,0,0)},col,5);cv(c,[-2,-6,-16,-34,-16,-58],2.5);c.restore()};
+ wing(16,-94+bob,.45+flap,'#cfe6e2');
+ poly(c,[-66,-66+bob,-104,-52+bob+(f===3?14:0),-62,-46+bob],'#e8e4ee',5);
+ const B=c=>{c.moveTo(-72,-58+bob);c.bezierCurveTo(-68,-104+bob,-14,-106+bob,8,-84+bob);c.bezierCurveTo(22,-48+bob,-22,-24+bob,-72,-58+bob)};
+ shape(c,B,'#f0b53a');c.save();c.beginPath();B(c);c.clip();for(const x of[-52,-24])cv(c,[x,-108+bob,x-14,-66+bob,x+2,-22+bob],13);c.restore();c.beginPath();B(c);c.closePath();ink(c,0,6);
+ for(const [x,k]of[[-26,-1],[2,1]]){hose(c,x,-42+bob,x+k*10,-14+bob+(f%2)*6,k*10,-2,6);shoe(c,x+k*10-4,-8+bob+(f%2)*6,9,'#3a2418')}
+ ov(c,30,-68+bob,40,38,'#f6d06a',6);face(c,36,-76+bob,28,f);
+ for(const [x,k]of[[14,-1],[48,1]]){cv(c,[x,-100+bob,x+k*4,-118+bob,x+k*18,-116+bob],4.5);ov(c,x+k*18,-116+bob,6,6,RED,3.5)}
+ glove(c,62,-36+bob,11,.5);wing(-8,-94+bob,-.15+flap,'#eef8f4');hat(c,28,-104+bob,-.1,.6)};
+FOE.wasp={h:88,hp:2,sp:70,ag:185,r:310,w:.45,d:.75,z:.9,fly:1};FOES.wasp={h:128,im:'',f:[]};
+// خانات أوسع من القديمة كي لا تُقصّ القبعات ولا وضعيات الهجوم
+const NOM={imp:[150,330],blob:[150,300],knight:[240,420],moth:[128,340],beetle:[125,340],wasp:[128,300]};
+for(const [n,[nh,nw]]of Object.entries(NOM)){const M=FOES[n],k=M.h/nh,w=Math.ceil(nw*k),h=Math.ceil((nh+36)*k);M.im='mn_'+n;M.f=[0,1,2,3].map(i=>[i*w,0,w,h,w/2]);IM[M.im]=mk(w*4,h)}
+// يطير ويهجم مثل الفراشة
+const _step=foeStep;foeStep=function(e,dt){if(e.t!=='wasp')return _step(e,dt);e.t='moth';try{_step(e,dt)}finally{e.t='wasp'}};
+const _cell=foeCell;foeCell=function(e){if(e.t!=='wasp')return _cell(e);const M=FOES.wasp,f=e.st==='atk'?3:e.st==='wind'?2:e.st==='die'?0:Math.floor(e.n*12)%2;return[foeHue(M.im),M.f[f],M.h]};
+// دبّوران في كل طريق: في الثلث الأول وقرب الثلثين
+const _build=lvBuild;lvBuild=function(id){const v=_build(id),D=FOE.wasp,used=new Set();for(const q of[.3,.68]){const t=v.w*q,safe=g=>!used.has(g)&&g.w>=400&&g.x>600&&g.x+g.w<v.w-1300;const g=v.gr.filter(safe).sort((a,b)=>Math.abs(a.x+a.w/2-t)-Math.abs(b.x+b.w/2-t))[0];if(!g)continue;used.add(g);
+  let x=g.x+g.w*.6;if(v.npc&&Math.abs(v.npc.x-x)<500)x=v.npc.x+560;const hp=Math.round(D.hp*(G.easy?.7:1));v.foe.push({t:'wasp',D,x,y:g.y,hx:x,a:x-280,b:x+280,f:-1,hp,max:hp,h:D.h,st:'walk',tm:rnd(.4,1.2),n:rnd(0,3),step:0,oy:170,rot:0,fl:0})}return v};
+// قبل كل طريق تُعاد رسم الأتباع برمز زعيمه
+const _lv=lvStart;lvStart=function(i,at){STAGE=BOSSES[i].id;if(IM.bell1&&IM.bell1.getContext)bakeFoes();_lv(i,at)};
+if(IM.bell1&&IM.bell1.getContext)bakeFoes();
+})();
+</script>
 </body></html>
